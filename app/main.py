@@ -9,6 +9,10 @@ from app.services.core import reserve
 from app.services.maintenance import maintain
 from app.services.alerts import expiry_alerts, stock_alerts, eligible_donors
 from app.services.recommendations import weekly_recommendations
+from app.services.network import (
+    institutions, availability, create_transfer, reserve_transfer, get_transfer,
+    dispatch_transfer, receive_transfer, cancel_transfer,
+)
 from pathlib import Path
 from app.config import get_settings
 from app.db import database_ready
@@ -190,3 +194,83 @@ def get_eligible_donors(group: str, reference: str | None = None, db=Depends(ses
 @app.get("/recommendations/weekly", tags=["recommendations"])
 def get_weekly_recommendations(reference: str | None = None, db=Depends(session)):
     return weekly_recommendations(db, reference_date(reference), Path("data/official"))
+
+
+@app.get("/network/institutions", tags=["network"])
+def network_institutions(db=Depends(session)):
+    return institutions(db)
+
+
+@app.get("/network/availability", tags=["network"])
+def network_availability(
+    requester: str,
+    group: str,
+    component: str,
+    quantity: int,
+    reference: str | None = None,
+    db=Depends(session),
+):
+    if quantity <= 0:
+        raise HTTPException(422, "quantity debe ser positiva")
+    return availability(db, requester, group, component, quantity, reference_date(reference))
+
+
+@app.post("/network/transfers", tags=["network"])
+def network_create(payload: dict, db=Depends(session)):
+    try:
+        return create_transfer(
+            db,
+            payload["request_id"],
+            payload["source"],
+            payload["destination"],
+            payload["recipient_group"],
+            payload["component"],
+            payload["quantity"],
+        )
+    except (KeyError, ValueError) as exc:
+        db.rollback()
+        raise HTTPException(409, str(exc)) from exc
+
+
+@app.post("/network/transfers/{transfer_id}/reserve", tags=["network"])
+def network_reserve(transfer_id: str, reference: str | None = None, db=Depends(session)):
+    try:
+        return reserve_transfer(db, transfer_id, reference_date(reference))
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(409, str(exc)) from exc
+
+
+@app.get("/network/transfers/{transfer_id}", tags=["network"])
+def network_get_transfer(transfer_id: str, db=Depends(session)):
+    try:
+        return get_transfer(db, transfer_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.post("/network/transfers/{transfer_id}/dispatch", tags=["network"])
+def network_dispatch(transfer_id: str, reference: str | None = None, db=Depends(session)):
+    try:
+        return dispatch_transfer(db, transfer_id, reference_date(reference))
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(409, str(exc)) from exc
+
+
+@app.post("/network/transfers/{transfer_id}/receive", tags=["network"])
+def network_receive(transfer_id: str, reference: str | None = None, db=Depends(session)):
+    try:
+        return receive_transfer(db, transfer_id, reference_date(reference))
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(409, str(exc)) from exc
+
+
+@app.post("/network/transfers/{transfer_id}/cancel", tags=["network"])
+def network_cancel(transfer_id: str, reference: str | None = None, db=Depends(session)):
+    try:
+        return cancel_transfer(db, transfer_id, reference_date(reference))
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(409, str(exc)) from exc
