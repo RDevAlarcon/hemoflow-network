@@ -2,9 +2,9 @@
 
 Prototipo técnico para UC CHRISTUS AI Build Day, Problema 2: inventario de banco de sangre. Usa datos ficticios y no es un sistema clínico certificado.
 
-## Gate 1
+## Gate 1 y Gate 2
 
-Este gate crea foundations: entorno reproducible, PostgreSQL aislado, migración inicial, API mínima y documentación arquitectónica. Gate 2 permanece bloqueado. Las reglas R1-R8 y CA1-CA7 están planificadas, pero no implementadas ni aprobadas en Gate 1.
+Gate 1 creó el entorno reproducible, PostgreSQL aislado, migración inicial y API mínima. Gate 2 implementa el núcleo determinista: cálculo de vencimiento, compatibilidad ABO/Rh para glóbulos rojos, priorización, reservas completas, idempotencia, descarte de vencidas, auditoría básica y mantenimiento de reservas.
 
 ## Instalación
 
@@ -19,10 +19,13 @@ docker compose up -d postgres
 
 Swagger: `http://127.0.0.1:8030/docs`.
 
+Endpoints Gate 2: `POST /units`, `GET /inventory`, `POST /reservations`, `POST /reservations/{id}/transfuse`, `POST /units/{unit_id}/discard` y `POST /maintenance`.
+
 ## Verificación
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m ruff check .
 .\.venv\Scripts\python.exe -m pytest
 ```

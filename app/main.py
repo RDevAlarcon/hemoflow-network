@@ -1,9 +1,17 @@
-from fastapi import FastAPI, HTTPException
+import json
+from fastapi import FastAPI, HTTPException, Depends
+from sqlalchemy import text
+from app.db import SessionLocal
+from app.schemas import ReservationRequest, UnitCreate
+from app.domain.rules import expiration_date
+from app.services.core import reserve
+from app.services.maintenance import maintain
 from app.config import get_settings
 from app.db import database_ready
 
 settings = get_settings()
 app = FastAPI(title="HemoFlow Network", version=settings.app_version)
+
 
 @app.get("/health", tags=["system"])
 def health() -> dict[str, str]:
@@ -13,3 +21,139 @@ def health() -> dict[str, str]:
         raise HTTPException(status_code=503, detail="database unavailable") from exc
     return {"status": "ok", "service": "hemoflow-network", "version": settings.app_version}
 
+
+def session():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+@app.post("/units", status_code=201, tags=["inventory"])
+def create_unit(payload: UnitCreate, db=Depends(session)):
+    try:
+        db.execute(
+            text(
+                "INSERT INTO institutions(code,name) VALUES (:code,:name) ON CONFLICT (code) DO NOTHING"
+            ),
+            {"code": payload.owner_institution_code, "name": "Institución ficticia"},
+        )
+        inst = db.execute(
+            text("SELECT id FROM institutions WHERE code=:code"),
+            {"code": payload.owner_institution_code},
+        ).scalar()
+        expires = expiration_date(payload.extraction_date, payload.component)
+        db.execute(
+            text(
+                "INSERT INTO blood_units(unit_id,owner_institution_id,blood_group,component,extraction_date,expiration_date,state,reservation_date_known) VALUES (:id,:inst,:group,:component,:extract,:expire,:state,true)"
+            ),
+            {
+                "id": payload.unit_id,
+                "inst": inst,
+                "group": payload.blood_group,
+                "component": payload.component,
+                "extract": payload.extraction_date,
+                "expire": expires,
+                "state": payload.state,
+            },
+        )
+        db.commit()
+        return {"unit_id": payload.unit_id, "expiration_date": expires, "state": payload.state}
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/inventory", tags=["inventory"])
+def inventory(db=Depends(session)):
+    rows = (
+        db.execute(
+            text(
+                "SELECT unit_id,blood_group,component,extraction_date,expiration_date,state FROM blood_units ORDER BY unit_id"
+            )
+        )
+        .mappings()
+        .all()
+    )
+    return list(rows)
+
+
+@app.post("/reservations", tags=["reservations"])
+def create_reservation(payload: ReservationRequest, db=Depends(session)):
+    try:
+        return reserve(db, payload, settings.reference_date)
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(409, str(exc)) from exc
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(400, "solicitud no procesada") from exc
+
+
+@app.get("/requests/{request_id}", tags=["reservations"])
+def get_request(request_id: str, db=Depends(session)):
+    row = db.execute(
+        text("SELECT response_body FROM idempotency_keys WHERE request_id=:id"), {"id": request_id}
+    ).scalar()
+    if row is None:
+        raise HTTPException(404, "solicitud no encontrada")
+    return json.loads(row)
+
+
+@app.post("/maintenance", tags=["maintenance"])
+def run_maintenance(db=Depends(session)):
+    return maintain(db, settings.reference_date)
+
+
+@app.post("/reservations/{reservation_id}/transfuse", tags=["reservations"])
+def transfuse(reservation_id: int, db=Depends(session)):
+    row = (
+        db.execute(
+            text(
+                "SELECT r.unit_id,u.state FROM reservations r JOIN blood_units u ON u.id=r.unit_id WHERE r.id=:id FOR UPDATE"
+            ),
+            {"id": reservation_id},
+        )
+        .mappings()
+        .first()
+    )
+    if not row or row["state"] != "reservada":
+        raise HTTPException(409, "reserva no disponible para transfusión")
+    db.execute(
+        text("UPDATE blood_units SET state='transfundida' WHERE id=:id"), {"id": row["unit_id"]}
+    )
+    db.execute(
+        text("INSERT INTO transfusions(reservation_id,transfused_at) VALUES (:id,now())"),
+        {"id": reservation_id},
+    )
+    db.execute(
+        text(
+            "INSERT INTO audit_events(unit_id,previous_state,new_state,reason,source) VALUES (:uid,'reservada','transfundida','transfusión','api')"
+        ),
+        {"uid": row["unit_id"]},
+    )
+    db.commit()
+    return {"reservation_id": reservation_id, "status": "transfused"}
+
+
+@app.post("/units/{unit_id}/discard", tags=["inventory"])
+def discard(unit_id: str, db=Depends(session)):
+    row = (
+        db.execute(
+            text("SELECT id,state FROM blood_units WHERE unit_id=:id FOR UPDATE"), {"id": unit_id}
+        )
+        .mappings()
+        .first()
+    )
+    if not row or row["state"] not in ("disponible", "reservada"):
+        raise HTTPException(409, "unidad no puede descartarse")
+    db.execute(text("UPDATE blood_units SET state='descartada' WHERE id=:id"), {"id": row["id"]})
+    db.execute(
+        text(
+            "INSERT INTO audit_events(unit_id,previous_state,new_state,reason,source) VALUES (:uid,:old,'descartada','descarte autorizado','api')"
+        ),
+        {"uid": row["id"], "old": row["state"]},
+    )
+    db.commit()
+    return {"unit_id": unit_id, "status": "discarded"}
