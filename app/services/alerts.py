@@ -1,6 +1,8 @@
 from datetime import date
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from app.domain.rules import GROUPS, is_expired
+from app.services.thresholds import resolve_threshold
 
 EXPIRY_WINDOWS = {"globulos_rojos": 3, "plasma": 3, "plaquetas": 1}
 
@@ -17,7 +19,7 @@ def expiry_alerts(session: Session, reference: date) -> list[dict]:
     result = []
     for row in rows:
         days = (row["expiration_date"] - reference).days
-        if days < 0:
+        if is_expired(row['expiration_date'], reference):
             result.append(
                 {
                     **dict(row),
@@ -40,29 +42,29 @@ def expiry_alerts(session: Session, reference: date) -> list[dict]:
     return sorted(result, key=lambda x: (x["days_remaining"], x["expiration_date"], x["unit_id"]))
 
 
-def stock_alerts(session: Session, reference: date) -> list[dict]:
+def stock_alerts(session: Session, reference: date, institution_code: str | None = None) -> list[dict]:
     rows = (
         session.execute(
-            text("""SELECT t.blood_group,t.component,t.minimum_stock,COUNT(u.id) AS stock
-        FROM thresholds t LEFT JOIN blood_units u ON u.blood_group=t.blood_group AND u.component=t.component
-        AND u.state='disponible' AND u.expiration_date > :ref
-        GROUP BY t.blood_group,t.component,t.minimum_stock ORDER BY t.blood_group"""),
-            {"ref": reference},
+            text("""SELECT blood_group,COUNT(*) AS stock FROM blood_units
+        WHERE component='globulos_rojos' AND state='disponible' AND expiration_date > :ref
+        AND (CAST(:institution AS text) IS NULL OR owner_institution_id=(SELECT id FROM institutions WHERE code=:institution))
+        GROUP BY blood_group ORDER BY blood_group"""),
+            {"ref": reference, "institution": institution_code},
         )
         .mappings()
         .all()
     )
-    return [
-        {
-            **dict(r),
-            "stock": int(r["stock"]),
-            "deficit": max(0, int(r["minimum_stock"]) - int(r["stock"])),
-            "evaluation_date": reference,
-            "explanation": f"stock disponible {r['stock']} bajo umbral {r['minimum_stock']}",
-        }
-        for r in rows
-        if int(r["stock"]) < int(r["minimum_stock"])
-    ]
+    stock = {r['blood_group']: int(r['stock']) for r in rows}
+    result = []
+    for group in GROUPS:
+        policy = resolve_threshold(session, institution_code, group)
+        minimum = policy['effective_threshold']
+        available = stock.get(group, 0)
+        if minimum is not None and available < minimum:
+            result.append({**policy, 'minimum_stock': minimum, 'stock': available,
+                           'deficit': minimum-available, 'evaluation_date': reference,
+                           'explanation': f'stock disponible {available} bajo umbral {minimum}'})
+    return result
 
 
 def eligible_donors(session: Session, group: str, reference: date) -> list[dict]:

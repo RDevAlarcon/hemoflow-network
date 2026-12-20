@@ -1,17 +1,21 @@
 import json
-from datetime import date
+from datetime import date, datetime, timezone
 from fastapi import FastAPI, HTTPException, Depends
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from app.db import SessionLocal
-from app.schemas import ReservationRequest, UnitCreate
+from app.schemas import ReservationRequest, UnitCreate, InstitutionalThresholdUpdate, BloodGroup
+from app.services.thresholds import effective_thresholds, change_threshold, resolve_threshold, institution, InstitutionNotFound
 from app.domain.rules import expiration_date
 from app.services.core import reserve
 from app.services.maintenance import maintain
+from app.services.transfusions import transfuse_clinical, TransfusionRejected
 from app.services.alerts import expiry_alerts, stock_alerts, eligible_donors
 from app.services.recommendations import weekly_recommendations
 from app.services.network import (
     institutions, availability, create_transfer, reserve_transfer, get_transfer,
     dispatch_transfer, receive_transfer, cancel_transfer,
+    expire_transfers,
 )
 from pathlib import Path
 from app.config import get_settings
@@ -19,6 +23,11 @@ from app.db import database_ready
 
 settings = get_settings()
 app = FastAPI(title="HemoFlow Network", version=settings.app_version)
+
+
+@app.exception_handler(InstitutionNotFound)
+async def missing_institution(_request, _error):
+    return JSONResponse(status_code=404, content={'detail': 'establecimiento inexistente'})
 
 
 @app.get("/health", tags=["system"])
@@ -74,17 +83,34 @@ def create_unit(payload: UnitCreate, db=Depends(session)):
 
 
 @app.get("/inventory", tags=["inventory"])
-def inventory(db=Depends(session)):
+def inventory(institution_code: str | None = None, db=Depends(session)):
+    if institution_code is not None:
+        institution(db, institution_code)
     rows = (
         db.execute(
             text(
-                "SELECT unit_id,blood_group,component,extraction_date,expiration_date,state FROM blood_units ORDER BY unit_id"
-            )
+                "SELECT unit_id,blood_group,component,extraction_date,expiration_date,state FROM blood_units WHERE (CAST(:institution AS text) IS NULL OR owner_institution_id=(SELECT id FROM institutions WHERE code=:institution)) ORDER BY unit_id"
+            ), {'institution': institution_code}
         )
         .mappings()
         .all()
     )
-    return list(rows)
+    return [{**dict(row), **(resolve_threshold(db, institution_code, row['blood_group']) if institution_code is not None and row['component']=='globulos_rojos' else {})} for row in rows]
+
+
+@app.get('/institutions/{code}/thresholds', tags=['thresholds'])
+def get_institution_thresholds(code: str, db=Depends(session)):
+    return effective_thresholds(db, code)
+
+
+@app.put('/institutions/{code}/thresholds/{group}', tags=['thresholds'])
+def put_institution_threshold(code: str, group: BloodGroup, payload: InstitutionalThresholdUpdate, db=Depends(session)):
+    return change_threshold(db, code, group, payload.minimum_stock)
+
+
+@app.delete('/institutions/{code}/thresholds/{group}', tags=['thresholds'])
+def delete_institution_threshold(code: str, group: BloodGroup, db=Depends(session)):
+    return change_threshold(db, code, group, delete=True)
 
 
 @app.post("/reservations", tags=["reservations"])
@@ -116,33 +142,14 @@ def run_maintenance(db=Depends(session)):
 
 @app.post("/reservations/{reservation_id}/transfuse", tags=["reservations"])
 def transfuse(reservation_id: int, db=Depends(session)):
-    row = (
-        db.execute(
-            text(
-                "SELECT r.unit_id,u.state FROM reservations r JOIN blood_units u ON u.id=r.unit_id WHERE r.id=:id FOR UPDATE"
-            ),
-            {"id": reservation_id},
-        )
-        .mappings()
-        .first()
-    )
-    if not row or row["state"] != "reservada":
-        raise HTTPException(409, "reserva no disponible para transfusión")
-    db.execute(
-        text("UPDATE blood_units SET state='transfundida' WHERE id=:id"), {"id": row["unit_id"]}
-    )
-    db.execute(
-        text("INSERT INTO transfusions(reservation_id,transfused_at) VALUES (:id,now())"),
-        {"id": reservation_id},
-    )
-    db.execute(
-        text(
-            "INSERT INTO audit_events(unit_id,previous_state,new_state,reason,source) VALUES (:uid,'reservada','transfundida','transfusión','api')"
-        ),
-        {"uid": row["unit_id"]},
-    )
-    db.commit()
-    return {"reservation_id": reservation_id, "status": "transfused"}
+    try:
+        return transfuse_clinical(db, reservation_id, settings.reference_date, datetime.now(timezone.utc))
+    except TransfusionRejected as exc:
+        db.rollback()  # Cannot undo a mandatory discard/release already committed.
+        raise HTTPException(409, str(exc)) from exc
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(400, 'transfusion no procesada') from exc
 
 
 @app.post("/units/{unit_id}/discard", tags=["inventory"])
@@ -182,8 +189,8 @@ def get_expiry_alerts(reference: str | None = None, db=Depends(session)):
 
 
 @app.get("/alerts/stock", tags=["alerts"])
-def get_stock_alerts(reference: str | None = None, db=Depends(session)):
-    return stock_alerts(db, reference_date(reference))
+def get_stock_alerts(reference: str | None = None, institution_code: str | None = None, db=Depends(session)):
+    return stock_alerts(db, reference_date(reference), institution_code)
 
 
 @app.get("/donors/{group}/eligible", tags=["donors"])
@@ -192,8 +199,8 @@ def get_eligible_donors(group: str, reference: str | None = None, db=Depends(ses
 
 
 @app.get("/recommendations/weekly", tags=["recommendations"])
-def get_weekly_recommendations(reference: str | None = None, db=Depends(session)):
-    return weekly_recommendations(db, reference_date(reference), Path("data/official"))
+def get_weekly_recommendations(reference: str | None = None, institution_code: str | None = None, db=Depends(session)):
+    return weekly_recommendations(db, reference_date(reference), Path("data/official"), institution_code)
 
 
 @app.get("/network/institutions", tags=["network"])
@@ -274,3 +281,8 @@ def network_cancel(transfer_id: str, reference: str | None = None, db=Depends(se
     except ValueError as exc:
         db.rollback()
         raise HTTPException(409, str(exc)) from exc
+
+
+@app.post("/network/maintenance/expire", tags=["network"])
+def network_expire(db=Depends(session)):
+    return expire_transfers(db, reference=reference_date(None))

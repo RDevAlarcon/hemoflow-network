@@ -3,6 +3,11 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .env
+.env.*
+!.env.example
+*.private
+*.dpapi
+*.private.json
 *.log
 *.dump
 *.egg-info/

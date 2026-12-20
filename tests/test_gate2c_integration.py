@@ -1,19 +1,15 @@
-import os
+from app.testing import test_engine as make_test_engine
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
 from app.schemas import ReservationRequest
 from app.services.core import reserve
 from app.services.maintenance import maintain
 
-TEST_URL = os.getenv(
-    "TEST_DATABASE_URL",
-    "postgresql+psycopg://hemoflow_app:REDACTED_LEGACY_SECRET_SET_ENV@127.0.0.1:55430/hemoflow_test",
-)
-engine = create_engine(TEST_URL, pool_pre_ping=True)
+engine = make_test_engine(pool_pre_ping=True)
 TestSession = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 

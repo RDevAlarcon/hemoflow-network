@@ -2,10 +2,12 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 from app.db import Base
-from app.config import get_settings
+import os
+from dotenv import load_dotenv
 
 config = context.config
-config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
+load_dotenv()
+config.set_main_option("sqlalchemy.url", os.environ['MIGRATION_DATABASE_URL'].replace("%", "%%"))
 if config.config_file_name and config.get_section("loggers"):
     fileConfig(config.config_file_name)
 target_metadata = Base.metadata

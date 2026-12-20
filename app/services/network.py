@@ -1,7 +1,28 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timezone, timedelta
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-from app.domain.rules import compatible, priority
+from app.domain.rules import compatible, priority, GROUPS, is_expired
+from app.services.thresholds import institution, resolve_threshold, ConfigurationIncomplete
+from collections import Counter
+import json
+
+
+def logistics_audit(session, transfer, operation, previous, following, unit_id=None, extra=None):
+    details = {
+        'transfer_id': transfer['transfer_id'],
+        'source_institution_id': transfer['source_institution_id'],
+        'destination_institution_id': transfer['destination_institution_id'],
+        'operation': operation, 'previous_transfer_state': previous,
+        'new_transfer_state': following, 'correlation_id': transfer['request_id'],
+    }
+    if extra:
+        details.update(extra)
+    state = session.execute(text('SELECT state FROM blood_units WHERE id=:id'), {'id': unit_id}).scalar() if unit_id else 'disponible'
+    session.execute(text("""INSERT INTO audit_events(unit_id,previous_state,new_state,reason,request_id,institution_id,source,logistics)
+        VALUES (:unit,:previous,:following,:reason,:correlation,:institution,'network.lifecycle',CAST(:details AS jsonb))"""),
+        {'unit': unit_id, 'reason': operation, 'correlation': transfer['request_id'],
+         'institution': transfer['source_institution_id'], 'details': json.dumps(details),
+         'previous': state if unit_id else None, 'following': 'reservada' if operation == 'reserve' else state})
 
 
 def institutions(session):
@@ -13,45 +34,43 @@ def institutions(session):
     ]
 
 
+def transferable_candidates(session, code, group, component, reference, lock=False):
+    if component != 'globulos_rojos' or group not in GROUPS:
+        raise ValueError('la red requiere globulos rojos y un grupo valido')
+    owner = institution(session, code, lock=lock)
+    # Fixed group order, global threshold locks before inventory locks.
+    policies = {g: resolve_threshold(session, code, g, lock=lock) for g in sorted(GROUPS)}
+    rows = session.execute(text('''SELECT id,unit_id,blood_group,expiration_date FROM blood_units
+        WHERE owner_institution_id=:owner AND component=:component AND state='disponible'
+        AND expiration_date>:reference ORDER BY id''' + (' FOR UPDATE' if lock else '')),
+        {'owner': owner['id'], 'component': component, 'reference': reference}).mappings().all()
+    compatible_rows = [r for r in rows if compatible(r['blood_group'], group, component)]
+    compatible_rows.sort(key=lambda r: (priority(r['blood_group'], group), r['expiration_date'], r['unit_id']))
+    stock = Counter(r['blood_group'] for r in compatible_rows)
+    budget = {g: max(0, count - policies[g]['effective_threshold']) if policies[g]['configured'] else 0 for g, count in stock.items()}
+    candidates = []
+    for row in compatible_rows:
+        if budget[row['blood_group']] > 0:
+            candidates.append(row)
+            budget[row['blood_group']] -= 1
+    detail = [{**policies[g], 'available': stock[g]} for g in sorted(stock)]
+    return compatible_rows, candidates, detail
+
+
 def availability(
     session: Session, requester: str, group: str, component: str, quantity: int, reference: date
 ):
-    rows = (
-        session.execute(
-            text("""SELECT i.code,i.name,i.region_code,i.commune_code,u.id,u.unit_id,u.blood_group,u.expiration_date,t.minimum_stock
-      FROM institutions i JOIN blood_units u ON u.owner_institution_id=i.id LEFT JOIN thresholds t ON t.component=u.component AND t.blood_group=u.blood_group
-      WHERE i.code<>:requester AND u.component=:component AND u.state='disponible' AND u.expiration_date>:ref"""),
-            {"requester": requester, "component": component, "ref": reference},
-        )
-        .mappings()
-        .all()
-    )
+    institution(session, requester)
     result = []
-    for code in sorted({r["code"] for r in rows}):
-        own = [
-            r for r in rows if r["code"] == code and compatible(r["blood_group"], group, component)
-        ]
-        own.sort(
-            key=lambda r: (priority(r["blood_group"], group), r["expiration_date"], r["unit_id"])
-        )
-        stock = len(own)
-        safety = (
-            int(own[0]["minimum_stock"] or 0)
-            if own and own[0]["minimum_stock"] is not None
-            else None
-        )
-        transferable = max(0, stock - safety) if safety is not None else 0
-        result.append(
-            {
-                "institution_code": code,
-                "institution_name": own[0]["name"],
-                "compatible_available": stock,
-                "transferable": min(quantity, transferable),
-                "protected": stock - transferable,
-                "deficit": max(0, quantity - transferable),
-                "candidate_expirations": [r["expiration_date"] for r in own[:transferable]],
-            }
-        )
+    for owner in session.execute(text('SELECT code,name FROM institutions WHERE code<>:requester ORDER BY code'), {'requester': requester}).mappings().all():
+        rows, candidates, policies = transferable_candidates(session, owner['code'], group, component, reference)
+        if not rows:
+            continue
+        result.append({'institution_code': owner['code'], 'institution_name': owner['name'],
+                       'compatible_available': len(rows), 'transferable': min(quantity, len(candidates)),
+                       'protected': len(rows)-len(candidates), 'deficit': max(0, quantity-len(candidates)),
+                       'candidate_expirations': [r['expiration_date'] for r in candidates[:quantity]],
+                       'thresholds': policies, 'configuration_incomplete': any(not p['configured'] for p in policies)})
     return result
 
 
@@ -76,6 +95,8 @@ def create_transfer(session, request_id, source, destination, group, component, 
         ),
         {"t": tid, "r": request_id, "s": src, "d": dst, "g": group, "c": component, "q": quantity},
     )
+    transfer = session.execute(text('SELECT * FROM network_transfers WHERE transfer_id=:id'), {'id': tid}).mappings().one()
+    logistics_audit(session, transfer, 'create', None, 'SOLICITADA')
     session.commit()
     return {"transfer_id": tid, "status": "SOLICITADA"}
 
@@ -91,36 +112,16 @@ def reserve_transfer(session, transfer_id, reference):
     )
     if not tr or tr["state"] != "SOLICITADA":
         raise ValueError("transferencia no solicitada")
-    rows = (
-        session.execute(
-            text(
-                """SELECT u.id,u.unit_id,u.blood_group,u.expiration_date,t.minimum_stock FROM blood_units u LEFT JOIN thresholds t ON t.component=u.component AND t.blood_group=u.blood_group WHERE u.owner_institution_id=:src AND u.component=:c AND u.state='disponible' AND u.expiration_date>:ref FOR UPDATE"""
-            ),
-            {"src": tr["source_institution_id"], "c": tr["component"], "ref": reference},
-        )
-        .mappings()
-        .all()
-    )
-    candidates = [
-        r for r in rows if compatible(r["blood_group"], tr["recipient_group"], tr["component"])
-    ]
-    candidates.sort(
-        key=lambda r: (
-            priority(r["blood_group"], tr["recipient_group"]),
-            r["expiration_date"],
-            r["unit_id"],
-        )
-    )
-    safety = (
-        int(candidates[0]["minimum_stock"] or 0)
-        if candidates and candidates[0]["minimum_stock"] is not None
-        else 0
-    )
-    take = max(0, len(candidates) - safety)
+    code = session.execute(text('SELECT code FROM institutions WHERE id=:id'), {'id': tr['source_institution_id']}).scalar_one()
+    _, candidates, policies = transferable_candidates(session, code, tr['recipient_group'], tr['component'], reference, lock=True)
+    take = len(candidates)
     if take < tr["quantity"]:
+        if any(not p['configured'] for p in policies):
+            raise ConfigurationIncomplete('configuracion de umbrales incompleta; unidades sin umbral no transferibles')
         raise ValueError(f"stock transferible insuficiente: {take}")
     now = datetime.now(timezone.utc)
     for row in candidates[: tr["quantity"]]:
+        logistics_audit(session, tr, 'reserve', 'SOLICITADA', 'RESERVADA', row['id'], extra={'thresholds': policies})
         session.execute(
             text("UPDATE blood_units SET state='reservada',reservation_at=:now WHERE id=:id"),
             {"now": now, "id": row["id"]},
@@ -138,6 +139,7 @@ def reserve_transfer(session, transfer_id, reference):
         "transfer_id": transfer_id,
         "status": "RESERVADA",
         "units": [r["unit_id"] for r in candidates[: tr["quantity"]]],
+        "thresholds": policies,
     }
 
 
@@ -155,11 +157,14 @@ def dispatch_transfer(session, transfer_id, reference):
     row = session.execute(text("SELECT * FROM network_transfers WHERE transfer_id=:t FOR UPDATE"), {"t": transfer_id}).mappings().first()
     if not row or row["state"] != "RESERVADA":
         raise ValueError("la transferencia no está reservada")
+    if row["reserved_at"] and row["reserved_at"] <= datetime.now(timezone.utc) - timedelta(hours=24):
+        raise ValueError("la reserva logística ha expirado")
     expired = session.execute(text("""SELECT u.id FROM network_transfer_units tu JOIN blood_units u ON u.id=tu.unit_id WHERE tu.transfer_id=:id AND u.expiration_date<=:ref FOR UPDATE"""), {"id": row["id"], "ref": reference}).scalars().all()
     if expired:
         raise ValueError("la transferencia contiene unidades vencidas")
     now = datetime.now(timezone.utc)
     session.execute(text("UPDATE network_transfers SET state='EN_TRANSITO',dispatched_at=:now WHERE id=:id"), {"now": now, "id": row["id"]})
+    logistics_audit(session, row, 'dispatch', 'RESERVADA', 'EN_TRANSITO')
     session.commit()
     return {"transfer_id": transfer_id, "status": "EN_TRANSITO"}
 
@@ -171,7 +176,8 @@ def receive_transfer(session, transfer_id, reference):
     unit_ids = session.execute(text("SELECT unit_id FROM network_transfer_units WHERE transfer_id=:id"), {"id": row["id"]}).scalars().all()
     for unit_id in unit_ids:
         unit = session.execute(text("SELECT state,expiration_date FROM blood_units WHERE id=:id FOR UPDATE"), {"id": unit_id}).mappings().first()
-        new_state = "descartada" if unit["expiration_date"] <= reference else "disponible"
+        new_state = "descartada" if is_expired(unit["expiration_date"], reference) else "disponible"
+        logistics_audit(session, row, 'receive', 'EN_TRANSITO', 'RECIBIDA', unit_id)
         session.execute(text("UPDATE blood_units SET owner_institution_id=:dst,state=:state,reservation_at=NULL WHERE id=:id"), {"dst": row["destination_institution_id"], "state": new_state, "id": unit_id})
         session.execute(text("INSERT INTO audit_events(unit_id,previous_state,new_state,reason,source) VALUES (:id,'reservada',:state,'recepción de transferencia','network')"), {"id": unit_id, "state": new_state})
     now = datetime.now(timezone.utc)
@@ -187,8 +193,31 @@ def cancel_transfer(session, transfer_id, reference, reason="cancelación solici
     if row["state"] == "RESERVADA":
         for unit_id in session.execute(text("SELECT unit_id FROM network_transfer_units WHERE transfer_id=:id"), {"id": row["id"]}).scalars().all():
             unit = session.execute(text("SELECT state,expiration_date FROM blood_units WHERE id=:id FOR UPDATE"), {"id": unit_id}).mappings().first()
-            state = "descartada" if unit["expiration_date"] <= reference else "disponible"
+            state = "descartada" if is_expired(unit["expiration_date"], reference) else "disponible"
             session.execute(text("UPDATE blood_units SET state=:state,reservation_at=NULL WHERE id=:id"), {"state": state, "id": unit_id})
     session.execute(text("UPDATE network_transfers SET state='CANCELADA',cancel_reason=:reason WHERE id=:id"), {"reason": reason, "id": row["id"]})
+    logistics_audit(session, row, 'cancel', row['state'], 'CANCELADA')
     session.commit()
     return {"transfer_id": transfer_id, "status": "CANCELADA"}
+
+
+def expire_transfers(session, reference_time=None, reference=None):
+    """Expira reservas logísticas después de 24 horas; no toca EN_TRANSITO."""
+    now = reference_time or datetime.now(timezone.utc)
+    if reference is None:
+        raise ValueError('fecha de evaluacion explicita requerida')
+    cutoff = now - timedelta(hours=24)
+    rows = session.execute(text("SELECT * FROM network_transfers WHERE state='RESERVADA' AND reserved_at <= :cutoff FOR UPDATE"), {"cutoff": cutoff}).mappings().all()
+    expired = []
+    for row in rows:
+        unit_ids = session.execute(text("SELECT unit_id FROM network_transfer_units WHERE transfer_id=:id"), {"id": row["id"]}).scalars().all()
+        for unit_id in unit_ids:
+            unit = session.execute(text("SELECT state,expiration_date FROM blood_units WHERE id=:id FOR UPDATE"), {"id": unit_id}).mappings().first()
+            state = "descartada" if is_expired(unit["expiration_date"], reference) else "disponible"
+            session.execute(text("UPDATE blood_units SET state=:state,reservation_at=NULL WHERE id=:id"), {"state": state, "id": unit_id})
+            session.execute(text("INSERT INTO audit_events(unit_id,previous_state,new_state,reason,source) VALUES (:id,'reservada',:state,'expiración de transferencia','network')"), {"id": unit_id, "state": state})
+        session.execute(text("UPDATE network_transfers SET state='EXPIRADA' WHERE id=:id"), {"id": row["id"]})
+        logistics_audit(session, row, 'expire', 'RESERVADA', 'EXPIRADA')
+        expired.append(row["transfer_id"])
+    session.commit()
+    return {"expired": expired}

@@ -1,5 +1,12 @@
 from datetime import date, datetime
 from pydantic import BaseModel, Field
+from typing import Literal
+
+BloodGroup = Literal['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+']
+
+
+class InstitutionalThresholdUpdate(BaseModel):
+    minimum_stock: int = Field(ge=0, strict=True)
 
 
 class UnitCreate(BaseModel):

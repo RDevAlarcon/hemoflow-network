@@ -1,12 +1,22 @@
 # HemoFlow Network
 
+Cierre técnico Gate 5A-D4.2: **PASS**, 196 pruebas aprobadas. R1–R8, CA1–CA7, los tres bonus, el escenario interhospitalario 30/12/18 y los umbrales institucionales cuentan con evidencia en el alcance del prototipo. Las cinco regresiones originales se conservan y pasan. Resultado final, causas corregidas y tabla semanal en [GATE5A_D4_AUDIT.md](docs/GATE5A_D4_AUDIT.md); arquitectura y matriz en [GATE5A.md](docs/GATE5A.md). El cierre se registra mediante un único commit local de consolidación, consultable con `git log -1`; Gate 5B no está autorizado.
+
+Limitaciones explícitas: prototipo no validado clínicamente; autenticación/autorización de usuarios fuera del alcance oficial y obligatorias antes de producción; reservas históricas sin fecha requieren regularización explícita; respaldos verificados estructuralmente sin restauración efectiva; recomendaciones deterministas basadas en un único día observado, sin validación predictiva clínica. No exponer la API públicamente.
+
+Gate 5A-D3.3: umbrales institucionales jerárquicos en migración `0004_institutional_thresholds`. La personalización por establecimiento/grupo prevalece sobre el global oficial; cero es válido. Sin ninguno, las unidades afectadas no son transferibles. Consultar el contrato y las evidencias en [GATE5A.md](docs/GATE5A.md#umbrales-institucionales-jerarquicos-gate-5a-d33). Los endpoints de configuración carecen de autenticación en este prototipo y requieren autenticación/autorización antes de cualquier uso productivo.
+
+Procedimiento vigente de instalación desde cero y validación aislada: [PORTABILITY.md](docs/PORTABILITY.md). Incluye puertos alternativos autorizados, healthcheck TCP autenticado, preparación de fixtures y subred opcional. Complementa las instrucciones históricas de los gates anteriores.
+
 Prototipo técnico para UC CHRISTUS AI Build Day, Problema 2: inventario de banco de sangre. Usa datos ficticios y no es un sistema clínico certificado.
 
 ## Gate 1 y Gate 2
 
 Gate 1 creó el entorno reproducible, PostgreSQL aislado, migración inicial y API mínima. Gate 2 implementa el núcleo determinista: cálculo de vencimiento, compatibilidad ABO/Rh para glóbulos rojos, priorización, reservas completas, idempotencia, descarte de vencidas, auditoría básica y mantenimiento de reservas.
 
-## Instalación
+## Instalación histórica
+
+El procedimiento vigente con variables obligatorias, roles separados, healthcheck TCP y validación aislada está en [PORTABILITY.md](docs/PORTABILITY.md). Los comandos siguientes registran el arranque inicial y no sustituyen ese procedimiento completo.
 
 ```powershell
 python -m venv .venv
@@ -21,7 +31,9 @@ Swagger: `http://127.0.0.1:8030/docs`.
 
 Endpoints Gate 2: `POST /units`, `GET /inventory`, `POST /reservations`, `POST /reservations/{id}/transfuse`, `POST /units/{unit_id}/discard` y `POST /maintenance`.
 
-## Verificación
+## Verificación histórica
+
+Para preservar datos preexistentes de pruebas, la verificación actual utiliza `./.venv/Scripts/python.exe scripts/validate_rotation.py`, exclusivamente sobre el entorno principal autorizado y un esquema temporal de hemoflow_test. Las cinco regresiones originales de D4 ya pasan tras D4.1; no eliminarlas ni omitirlas.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip check
@@ -55,3 +67,12 @@ Gate 5A queda fuera de este gate. La evolución futura separará inventario prop
 
 Codex asistió en diagnóstico, scaffolding y revisión de consistencia. Las decisiones funcionales, autorizaciones de gates y validación final corresponden al responsable humano.
 
+# Red interhospitalaria
+
+Configuración privada: copiar `.env.example` a `.env` y completar `DATABASE_URL`, `TEST_DATABASE_URL` y `MIGRATION_DATABASE_URL` con credenciales independientes. No hay contraseña predeterminada. Desarrollo usa `hemoflow_app` sobre `hemoflow`; pruebas usan `hemoflow_test_app` sobre `hemoflow_test`; migraciones usan la conexión administrativa. Generar tres contraseñas URL-safe independientes para las variables de Compose. No ejecutar `docker compose up` para aplicar secretos a un contenedor existente: requiere un procedimiento explícito separado.
+
+Las pruebas requieren `TEST_DATABASE_URL` local y base `hemoflow_test`, usuario `hemoflow_test_app` y un puerto que coincida con `TEST_DATABASE_ALLOWED_PORT` (55430 por defecto). Cada conexión verifica `current_database()` y `current_user`; la base configurada en `DATABASE_URL` debe ser diferente. No se permiten sobreescrituras mediante query string. El verificador `scripts/validate_rotation.py` es histórico y exclusivo del entorno principal hemoflow-postgres/55430: no debe ejecutarse para una instalación limpia independiente.
+
+El inicializador Docker solo actúa sobre volúmenes nuevos; para las migraciones iniciales usar `MIGRATION_DATABASE_URL`. La instalación nueva y su healthcheck autenticado están configurados para SCRAM. El contenedor preexistente conserva su healthcheck de readiness hasta una recreación expresamente autorizada; se verifica adicionalmente una consulta autenticada.
+
+Extensión propia: consultar [Gate 5A](docs/GATE5A.md) para contratos, matriz A–H, demostración 30/12/18 y tabla semanal. Migraciones: `./.venv/Scripts/python.exe -m alembic upgrade head`. Consultas analíticas admiten `institution_code`; sin filtro entregan una vista agregada. Recepción repetida devuelve HTTP 409 sin cambios adicionales. Prototipo ficticio sin validación clínica; transferencias transaccionales independientes.

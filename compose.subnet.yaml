@@ -1,0 +1,6 @@
+# Optional: compose -f compose.yaml -f compose.subnet.yaml ...
+networks:
+  hemoflow_network:
+    ipam:
+      config:
+        - subnet: ${HEMOFLOW_NETWORK_SUBNET:?Choose a verified non-overlapping subnet}

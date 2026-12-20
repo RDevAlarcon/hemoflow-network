@@ -1,0 +1,11 @@
+name: hemoflow-clean-validation
+services:
+  postgres:
+    container_name: hemoflow-clean-validation-postgres
+    ports: !override ["127.0.0.1:55431:5432"]
+volumes:
+  hemoflow_pgdata:
+    name: hemoflow_clean_validation_pgdata
+networks:
+  hemoflow_network:
+    name: hemoflow_clean_validation_network

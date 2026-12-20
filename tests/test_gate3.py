@@ -1,17 +1,13 @@
+from app.testing import test_engine as make_test_engine
 from datetime import date
 from pathlib import Path
-import os
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 from app.services.alerts import expiry_alerts, stock_alerts, eligible_donors
 from app.services.recommendations import weekly_recommendations
 
-URL = os.getenv(
-    "TEST_DATABASE_URL",
-    "postgresql+psycopg://hemoflow_app:REDACTED_LEGACY_SECRET_SET_ENV@127.0.0.1:55430/hemoflow_test",
-)
-Session = sessionmaker(bind=create_engine(URL))
+Session = sessionmaker(bind=make_test_engine())
 
 
 @pytest.fixture()

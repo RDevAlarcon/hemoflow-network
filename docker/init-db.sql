@@ -1,5 +1,0 @@
-CREATE DATABASE hemoflow_test;
-CREATE ROLE hemoflow_app LOGIN PASSWORD 'REDACTED_LEGACY_SECRET_SET_ENV';
-GRANT CONNECT ON DATABASE hemoflow TO hemoflow_app;
-GRANT CONNECT ON DATABASE hemoflow_test TO hemoflow_app;
-

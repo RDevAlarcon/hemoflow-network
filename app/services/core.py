@@ -5,6 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.domain.rules import compatible, priority
 from app.schemas import ReservationRequest
+from app.services.state_changes import discard_expired
 
 
 def fingerprint(request: ReservationRequest) -> str:
@@ -14,8 +15,11 @@ def fingerprint(request: ReservationRequest) -> str:
     ).hexdigest()
 
 
-def reserve(session: Session, request: ReservationRequest, reference: date) -> dict:
+def reserve(session: Session, request: ReservationRequest, reference: date, now: datetime | None = None) -> dict:
     fp = fingerprint(request)
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError('instante de evaluacion sin zona horaria')
     session.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:request_id, 0))"),
         {"request_id": request.request_id},
@@ -34,18 +38,26 @@ def reserve(session: Session, request: ReservationRequest, reference: date) -> d
         if existing["functional_fingerprint"] != fp:
             raise ValueError("request_id ya existe con contenido funcional diferente")
         return json.loads(existing["response_body"])
-    session.execute(
-        text(
-            """UPDATE blood_units SET state='descartada' WHERE state IN ('disponible','reservada') AND expiration_date <= :ref"""
-        ),
-        {"ref": reference},
-    )
+    try:
+        discard_expired(session, reference, now, 'core.expiry', request.request_id)
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    # Cleanup is a separate, committed transaction. Reacquire request protection
+    # and re-read its result before allocation, since COMMIT releases advisory locks.
+    session.execute(text('SELECT pg_advisory_xact_lock(hashtextextended(:id,0))'), {'id': request.request_id})
+    repeated = session.execute(text('SELECT functional_fingerprint,response_body FROM idempotency_keys WHERE request_id=:id FOR UPDATE'), {'id': request.request_id}).mappings().first()
+    if repeated:
+        if repeated['functional_fingerprint'] != fp:
+            raise ValueError('request_id ya existe con contenido funcional diferente')
+        return json.loads(repeated['response_body'])
     candidates = (
         session.execute(
             text(
-                """SELECT id, unit_id, blood_group, expiration_date, state FROM blood_units WHERE component=:component AND state='disponible' AND expiration_date > :ref FOR UPDATE"""
+                """SELECT id, unit_id, blood_group, expiration_date, state FROM blood_units WHERE owner_institution_id=(SELECT id FROM institutions WHERE code=:custodian) AND component=:component AND state='disponible' AND expiration_date > :ref ORDER BY id FOR UPDATE"""
             ),
-            {"component": request.component, "ref": reference},
+            {"component": request.component, "ref": reference, "custodian": request.requesting_institution_code},
         )
         .mappings()
         .all()
@@ -80,7 +92,6 @@ def reserve(session: Session, request: ReservationRequest, reference: date) -> d
         )
         session.commit()
         return result
-    now = datetime.now(timezone.utc)
     institution = session.execute(
         text("SELECT id FROM institutions WHERE code=:code"),
         {"code": request.requesting_institution_code},
