@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.env
+*.log
+*.dump
+*.egg-info/
+data/synthetic/*
+data/demo/*
+data/official/*
+problema-2.zip
+

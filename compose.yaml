@@ -1,0 +1,31 @@
+name: hemoflow-network
+services:
+  postgres:
+    image: postgres:17.2-alpine
+    container_name: hemoflow-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: REDACTED_LEGACY_SECRET_SET_ENV
+      POSTGRES_DB: hemoflow
+    ports: ["127.0.0.1:55430:5432"]
+    volumes:
+      - hemoflow_pgdata:/var/lib/postgresql/data
+      - ./docker/init-db.sql:/docker-entrypoint-initdb.d/01-init-db.sql:ro
+    networks: [hemoflow_network]
+    mem_limit: 512m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d hemoflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+volumes:
+  hemoflow_pgdata:
+    name: hemoflow_pgdata
+networks:
+  hemoflow_network:
+    name: hemoflow_network
+    ipam:
+      config:
+        - subnet: 198.18.0.16/28
+
