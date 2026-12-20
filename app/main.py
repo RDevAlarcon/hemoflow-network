@@ -6,7 +6,6 @@ from sqlalchemy import text
 from app.db import SessionLocal
 from app.schemas import ReservationRequest, UnitCreate, InstitutionalThresholdUpdate, BloodGroup
 from app.services.thresholds import effective_thresholds, change_threshold, resolve_threshold, institution, InstitutionNotFound
-from app.domain.rules import expiration_date
 from app.services.core import reserve
 from app.services.maintenance import maintain
 from app.services.transfusions import transfuse_clinical, TransfusionRejected
@@ -21,10 +20,25 @@ from pathlib import Path
 from app.config import get_settings
 from app.db import database_ready
 from app.intelligence.api import router as intelligence_router
+from app.presentation.routes import router as dashboard_router, BASE as presentation_base
+from fastapi.staticfiles import StaticFiles
 
 settings = get_settings()
 app = FastAPI(title="HemoFlow Network", version=settings.app_version)
+app.openapi_tags = [{'name': name, 'description': label} for name, label in [
+    ('system','1. Sistema'), ('inventory','2. Inventario'), ('thresholds','3. Umbrales'),
+    ('reservations','4. Reservas'), ('maintenance','5. Mantenimiento'), ('alerts','6. Alertas'),
+    ('donors','7. Donantes'), ('recommendations','8. Recomendaciones'),
+    ('network','9. Red hospitalaria'), ('intelligence-experimental','10. Intelligence experimental'),
+]]
 app.include_router(intelligence_router)
+app.include_router(dashboard_router)
+if settings.demo_mode:
+    from app.demo.actions import router as demo_router
+    from app.demo.security import DemoBoundaryMiddleware
+    app.add_middleware(DemoBoundaryMiddleware,settings=settings)
+    app.include_router(demo_router)
+app.mount('/dashboard-static', StaticFiles(directory=str(presentation_base / 'static')), name='dashboard-static')
 
 
 @app.exception_handler(InstitutionNotFound)
@@ -36,6 +50,10 @@ async def missing_institution(_request, _error):
 def health() -> dict[str, str]:
     try:
         database_ready()
+        if settings.demo_mode:
+            from app.demo.security import verify_demo
+            with SessionLocal() as db:
+                verify_demo(db,settings)
     except Exception as exc:
         raise HTTPException(status_code=503, detail="database unavailable") from exc
     return {"status": "ok", "service": "hemoflow-network", "version": settings.app_version}
@@ -51,37 +69,12 @@ def session():
 
 @app.post("/units", status_code=201, tags=["inventory"])
 def create_unit(payload: UnitCreate, db=Depends(session)):
+    from app.services.units import register_unit
     try:
-        db.execute(
-            text(
-                "INSERT INTO institutions(code,name) VALUES (:code,:name) ON CONFLICT (code) DO NOTHING"
-            ),
-            {"code": payload.owner_institution_code, "name": "Institución ficticia"},
-        )
-        inst = db.execute(
-            text("SELECT id FROM institutions WHERE code=:code"),
-            {"code": payload.owner_institution_code},
-        ).scalar()
-        expires = expiration_date(payload.extraction_date, payload.component)
-        db.execute(
-            text(
-                "INSERT INTO blood_units(unit_id,owner_institution_id,blood_group,component,extraction_date,expiration_date,state,reservation_date_known) VALUES (:id,:inst,:group,:component,:extract,:expire,:state,true)"
-            ),
-            {
-                "id": payload.unit_id,
-                "inst": inst,
-                "group": payload.blood_group,
-                "component": payload.component,
-                "extract": payload.extraction_date,
-                "expire": expires,
-                "state": payload.state,
-            },
-        )
-        db.commit()
-        return {"unit_id": payload.unit_id, "expiration_date": expires, "state": payload.state}
+        return register_unit(db,payload)
     except Exception as exc:
         db.rollback()
-        raise HTTPException(400, str(exc)) from exc
+        raise HTTPException(400,str(exc)) from exc
 
 
 @app.get("/inventory", tags=["inventory"])

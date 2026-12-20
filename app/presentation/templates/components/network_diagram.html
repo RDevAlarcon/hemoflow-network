@@ -1,0 +1,28 @@
+{% if diagram %}
+<figure class="scenario-diagram" tabindex="0" aria-label="Diagrama del escenario interhospitalario validado">
+<svg viewBox="0 0 920 390" role="img" aria-labelledby="network-demo-title network-demo-description">
+<title id="network-demo-title">Abastecimiento entre establecimientos · evidencia validada</title>
+<desc id="network-demo-description">Hospital B traslada {{ diagram.b_transfer }} unidades y conserva {{ diagram.b_retained }}. Hospital C traslada {{ diagram.c_transfer }} y conserva {{ diagram.c_retained }}. Hospital A recibe {{ diagram.a_received }} y alcanza {{ diagram.a_available }} disponibles. Se conservan {{ diagram.total }} unidades. No es una ejecución en vivo.</desc>
+<defs><marker id="network-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#16845A"/></marker></defs>
+<rect x="15" y="25" width="275" height="125" rx="12" fill="#F4F7FA" stroke="#d9e3ec"/>
+<text x="35" y="57" class="diagram-title">Hospital B · O negativo</text>
+<text x="35" y="89">Inicial: {{ diagram.b_initial }} unidades</text>
+<text x="35" y="120">Traslada {{ diagram.b_transfer }} · conserva {{ diagram.b_retained }}</text>
+<rect x="15" y="225" width="275" height="125" rx="12" fill="#F4F7FA" stroke="#d9e3ec"/>
+<text x="35" y="257" class="diagram-title">Hospital C · O negativo</text>
+<text x="35" y="289">Inicial: {{ diagram.c_initial }} unidades</text>
+<text x="35" y="320">Traslada {{ diagram.c_transfer }} · conserva {{ diagram.c_retained }}</text>
+<path d="M290 88H390L475 152" fill="none" stroke="#16845A" stroke-width="3" marker-end="url(#network-arrow)"/>
+<path d="M290 288H390L475 225" fill="none" stroke="#16845A" stroke-width="3" stroke-dasharray="8 4" marker-end="url(#network-arrow)"/>
+<text x="320" y="70">{{ diagram.b_transfer }} unidades</text><text x="320" y="325">{{ diagram.c_transfer }} unidades</text>
+<rect x="490" y="74" width="410" height="230" rx="12" fill="#edf6f1" stroke="#16845A"/>
+<text x="512" y="108" class="diagram-title">Hospital A · solicita {{ diagram.requested }} unidades</text>
+<text x="512" y="144">Inventario inicial: {{ diagram.a_initial }} · déficit: {{ diagram.initial_deficit }}</text>
+<text x="512" y="180">Recibe {{ diagram.a_received }} · disponibles tras recepción: {{ diagram.a_available }}</text>
+<text x="512" y="216">Déficit tras recepción: {{ diagram.final_deficit }}</text>
+<text x="512" y="255">Nueva solicitud: {{ diagram.reserved }} unidades reservadas</text>
+<text x="490" y="354" class="diagram-title">Total conservado: {{ diagram.total }} unidades</text>
+</svg>
+<figcaption>Evidencia de escenario validado. No corresponde a una ejecución en vivo. Durante el traslado, las unidades no están disponibles para reservas clínicas. Las operaciones de los dos establecimientos son independientes.</figcaption>
+</figure>
+{% endif %}

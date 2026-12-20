@@ -1,5 +1,13 @@
 # Trazabilidad R1–R8 y CA1–CA7
 
+Gate 5C.4: integración interactiva **pendiente/bloqueada**, sin alterar el estado
+de requisitos oficiales previamente aprobados. Infraestructura hemoflow_demo y
+rol aislado verificados; cinco historias y 30/12/18 no acreditados en la nueva UI.
+La primera ejecución de nuevas fixtures fue bloqueada por identidad/configuración
+incorrecta; Pytest expuso un secreto CSRF mediante repr. Se detuvo demo y se
+bloqueó su arranque. Ver INTERACTIVE_DEMO.md; no sustituir evidencias anteriores
+por afirmaciones de ejecución nueva. No se debilitaron reglas ni se omitieron casos.
+
 ## Cierre vigente Gate 5B.3
 
 Suite completa PostgreSQL: **269 aprobadas**, cero fallidas/omitidas, 29,92 s.
@@ -62,3 +70,8 @@ Umbrales institucionales, resolución centralizada, auditoría y concurrencia: a
 ## Extensión 5A-D3
 
 R1–R8 y CA1–CA7: regresión completa ejecutada dentro de 121 pruebas aprobadas. Extensión propia interhospitalaria: ocho escenarios A–H en `tests/test_gate5a_concurrency.py`; flujo completo en `tests/test_gate5a_network_demo.py`; rollback PostgreSQL, aislamiento analítico e idempotencia institucional en `tests/test_gate5a_traceability.py`. Resultado automatizado PASS; aprobación humana pendiente. Limitaciones y tabla semanal en GATE5A.md.
+# Actualización de cierre Gate 5C
+
+La suite completa conserva R1–R8, CA1–CA7, los bonus de auditoría/concurrencia/planificación y el escenario 30/12/18. Se agregan verificaciones de nomenclatura, día/días, atributos aplicables, confirmaciones HTML exitosas/rechazadas, cantidades reales y navegación contextual. Matriz consolidada y limitaciones: GATE5C.md. Los resultados previos de este documento son evidencia histórica, no el conteo final actual.
+
+Cierre Gate 5C: 349 pruebas aprobadas, cero fallidas/omitidas; Ruff, pip check, diff check y fsck satisfactorios. Tres bases preservadas mediante conteos y hashes. Detalles y limitaciones en docs/GATE5C.md.

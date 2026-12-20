@@ -1,0 +1,1 @@
+{% macro confirm_demo(message="Confirmo esta operación sobre datos ficticios aislados.") %}<input type="hidden" name="csrf_token" value="{{ demo_csrf(request) }}"><label class="checkbox"><input type="checkbox" name="confirm" value="SI" required>{{ message }}</label>{% endmacro %}

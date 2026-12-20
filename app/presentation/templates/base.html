@@ -1,0 +1,31 @@
+{% from 'components/icons.html' import icon %}
+<!doctype html>
+<html lang="es-CL">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} · HemoFlow Network</title>
+<link rel="icon" type="image/svg+xml" href="/dashboard-static/logo.svg">
+<link rel="stylesheet" href="/dashboard-static/dashboard.css">
+<link rel="stylesheet" href="/dashboard-static/modules.css">
+<link rel="stylesheet" href="/dashboard-static/terminology.css">
+<script type="application/json" id="presentation-vocabulary">{{ presentation_vocabulary|tojson }}</script>
+<script type="module" src="/dashboard-static/dashboard.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Saltar al contenido</a>
+<aside class="sidebar" id="sidebar" aria-label="Navegación principal">
+<a class="brand" href="/dashboard"><img src="/dashboard-static/logo.svg" alt="" width="40" height="46"><span>HemoFlow<span class="brand-network">NETWORK</span></span></a>
+<p class="brand-description">Gestión de bancos de sangre</p>
+<p class="nav-label">GESTIÓN OPERATIVA</p>
+<nav>{% for route,label,symbol in modules %}<a href="/dashboard{% if route %}/{{ route }}{% endif %}" class="nav-link{% if active == route %} active{% endif %}" {% if active == route %}aria-current="page"{% endif %}>{{ icon(symbol) }}<span>{{ label }}</span></a>{% endfor %}</nav>
+<div class="sidebar-bottom"><span class="demo-dot"></span><strong>{{ 'Entorno demostrativo interactivo' if demo_enabled else 'Escenario oficial · Solo lectura' }}</strong><p>Datos ficticios · Uso no clínico</p><a href="/docs">Swagger ↗</a><a href="/openapi.json">OpenAPI ↗</a></div>
+</aside>
+<div class="workspace">
+<header class="topbar"><button class="menu-button" id="menu-toggle" aria-controls="sidebar" aria-expanded="false" aria-label="Abrir navegación">☰</button><span class="breadcrumb">HemoFlow Network <span>/</span> {{ title }}</span><div class="header-status"><span class="header-demo">{{ 'DEMO INTERACTIVO' if demo_enabled else 'OFICIAL · SOLO LECTURA' }}</span><span class="connection checking" id="connection" role="status">Comprobando conexión…</span></div></header>
+<main id="main" tabindex="-1">
+<div class="page-heading"><div><p class="eyebrow">RED SANGUÍNEA · VISIÓN OPERATIVA</p><h1>{{ title }}</h1><p class="subtitle">{{ description }}</p></div><div class="scenario"><span>Fecha del escenario</span><strong>{{ reference.strftime('%d-%m-%Y') }}</strong></div></div>
+<div class="demo-banner"><span class="demo-pill">{{ 'ENTORNO DEMOSTRATIVO INTERACTIVO' if demo_enabled else 'ESCENARIO OFICIAL · SOLO LECTURA' }}</span><span>{{ 'Las operaciones modifican únicamente hemoflow_demo. Datos ficticios aislados. ' if demo_enabled else '' }}Prototipo no validado para uso clínico.</span></div><p>{% if demo_enabled %}<a class="button secondary" href="http://127.0.0.1:8030/dashboard">Regresar al escenario oficial</a>{% elif demo_link %}<a class="button secondary" href="{{ demo_link }}/dashboard">Abrir entorno demostrativo interactivo</a>{% endif %}</p>
+{% block content %}{% endblock %}
+</main>
+<footer><span>HemoFlow Network <span class="footer-separator">·</span> Decisiones informadas, supervisión humana.</span><span>Prototipo técnico · Sin certificación clínica</span></footer>
+</div>
+</body></html>

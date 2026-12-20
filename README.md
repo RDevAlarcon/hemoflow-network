@@ -1,5 +1,42 @@
 # HemoFlow Network
 
+Estado vigente 5C.4.1: recuperación técnica PASS, 344 pruebas aprobadas. Demo
+rehabilitada en http://127.0.0.1:8032/dashboard tras comprobar seguridad/aislamiento;
+su sesión persistente permanece inicial e intacta. Bloqueo anterior archivado, no
+eliminado; guardas permanentes activas. Alcance de exposición histórica aún
+indeterminado; rotación preventiva de hemoflow_app pendiente de autorización
+antes de publicar. Los avisos inferiores de bloqueo son registro histórico.
+No se inicia 5C.4.2; ver INTERACTIVE_DEMO.md para evidencia vigente.
+
+Contención de 5C.4: secreto CSRF demostrativo reemplazado bajo autorización;
+contraseñas PostgreSQL intactas. Demo continúa detenido y bloqueado. La URL
+observada corresponde a la conexión de aplicación oficial heredada por el runner;
+su exposición completa no puede determinarse sin el registro original íntegro.
+No reanudar hasta revisión de seguridad; ver INTERACTIVE_DEMO.md.
+
+Estado Gate 5C.4: **PARTIAL / bloqueo de seguridad demostrativo**. Base y rol demo
+aislados creados, pero la instancia 8032 está detenida por exposición de la clave
+CSRF demo en salida de pruebas. No reiniciar hasta autorización y reemplazo del
+secreto nuevo. La aplicación oficial 8030 sigue operativa; no se modificaron sus
+credenciales ni datos. Implementación parcial y recuperación en
+[INTERACTIVE_DEMO.md](docs/INTERACTIVE_DEMO.md). No se declara validación de los
+cinco flujos interactivos ni del 30/12/18 en este nuevo entorno.
+
+## Dashboard funcional — Gate 5C.2
+
+Conserva el diseño aprobado y ofrece seis módulos reales de consulta: red,
+solicitudes, Intelligence, inventario, donantes y auditoría. Acceso local:
+http://127.0.0.1:8030/dashboard. Inventario/auditoría incluyen filtros y páginas;
+Intelligence consume los cinco GET congelados con SVG y forecast 10,75 verificable.
+**Escrituras deshabilitadas**: sin entorno persistente de demostración aislado no
+se permite afectar datos oficiales desde la UI. Red 30/12/18 reproduce evidencia
+real grabada de una prueba aislada, explícitamente no es ejecución en vivo.
+Generarla con `.\.venv\Scripts\python.exe scripts/capture_network_demo.py`.
+Sin modelos/artefactos, se muestran instrucciones y el resto de vistas continúa.
+Contratos, restricciones y verificación visual pendiente en
+[DASHBOARD.md](docs/DASHBOARD.md). No hay autenticación ficticia, recursos CDN o
+autoridad clínica del navegador. Gate 5C.3 no iniciado.
+
 ## Cierre vigente Gate 5B.3
 
 **PASS técnico: 269 pruebas aprobadas**, cero fallidas/omitidas, suite completa
@@ -107,3 +144,6 @@ Las pruebas requieren `TEST_DATABASE_URL` local y base `hemoflow_test`, usuario 
 El inicializador Docker solo actúa sobre volúmenes nuevos; para las migraciones iniciales usar `MIGRATION_DATABASE_URL`. La instalación nueva y su healthcheck autenticado están configurados para SCRAM. El contenedor preexistente conserva su healthcheck de readiness hasta una recreación expresamente autorizada; se verifica adicionalmente una consulta autenticada.
 
 Extensión propia: consultar [Gate 5A](docs/GATE5A.md) para contratos, matriz A–H, demostración 30/12/18 y tabla semanal. Migraciones: `./.venv/Scripts/python.exe -m alembic upgrade head`. Consultas analíticas admiten `institution_code`; sin filtro entregan una vista agregada. Recepción repetida devuelve HTTP 409 sin cambios adicionales. Prototipo ficticio sin validación clínica; transferencias transaccionales independientes.
+# Cierre de presentación Gate 5C
+
+Dashboard oficial: http://127.0.0.1:8030/dashboard (solo lectura). Entorno interactivo aislado: http://127.0.0.1:8032/dashboard. Confirmaciones específicas de cada operación, navegación contextual, cantidades reales y auditoría legible. Los cambios de presentación conservan contratos y reglas clínicas. Evidencias y límites actuales en [GATE5C](docs/GATE5C.md), [Dashboard](docs/DASHBOARD.md) y [demo](docs/INTERACTIVE_DEMO.md). No está autorizado iniciar Gate 6 ni publicar.

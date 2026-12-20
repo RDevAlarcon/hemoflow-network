@@ -101,7 +101,7 @@ def create_transfer(session, request_id, source, destination, group, component, 
     return {"transfer_id": tid, "status": "SOLICITADA"}
 
 
-def reserve_transfer(session, transfer_id, reference):
+def reserve_transfer(session, transfer_id, reference, now=None):
     tr = (
         session.execute(
             text("SELECT * FROM network_transfers WHERE transfer_id=:t FOR UPDATE"),
@@ -119,7 +119,7 @@ def reserve_transfer(session, transfer_id, reference):
         if any(not p['configured'] for p in policies):
             raise ConfigurationIncomplete('configuracion de umbrales incompleta; unidades sin umbral no transferibles')
         raise ValueError(f"stock transferible insuficiente: {take}")
-    now = datetime.now(timezone.utc)
+    now = now or datetime.now(timezone.utc)
     for row in candidates[: tr["quantity"]]:
         logistics_audit(session, tr, 'reserve', 'SOLICITADA', 'RESERVADA', row['id'], extra={'thresholds': policies})
         session.execute(
@@ -153,23 +153,23 @@ def get_transfer(session, transfer_id):
     return dict(row)
 
 
-def dispatch_transfer(session, transfer_id, reference):
+def dispatch_transfer(session, transfer_id, reference, now=None):
+    now = now or datetime.now(timezone.utc)
     row = session.execute(text("SELECT * FROM network_transfers WHERE transfer_id=:t FOR UPDATE"), {"t": transfer_id}).mappings().first()
     if not row or row["state"] != "RESERVADA":
         raise ValueError("la transferencia no está reservada")
-    if row["reserved_at"] and row["reserved_at"] <= datetime.now(timezone.utc) - timedelta(hours=24):
+    if row["reserved_at"] and row["reserved_at"] <= now - timedelta(hours=24):
         raise ValueError("la reserva logística ha expirado")
     expired = session.execute(text("""SELECT u.id FROM network_transfer_units tu JOIN blood_units u ON u.id=tu.unit_id WHERE tu.transfer_id=:id AND u.expiration_date<=:ref FOR UPDATE"""), {"id": row["id"], "ref": reference}).scalars().all()
     if expired:
         raise ValueError("la transferencia contiene unidades vencidas")
-    now = datetime.now(timezone.utc)
     session.execute(text("UPDATE network_transfers SET state='EN_TRANSITO',dispatched_at=:now WHERE id=:id"), {"now": now, "id": row["id"]})
     logistics_audit(session, row, 'dispatch', 'RESERVADA', 'EN_TRANSITO')
     session.commit()
     return {"transfer_id": transfer_id, "status": "EN_TRANSITO"}
 
 
-def receive_transfer(session, transfer_id, reference):
+def receive_transfer(session, transfer_id, reference, now=None):
     row = session.execute(text("SELECT * FROM network_transfers WHERE transfer_id=:t FOR UPDATE"), {"t": transfer_id}).mappings().first()
     if not row or row["state"] != "EN_TRANSITO":
         raise ValueError("la transferencia no está en tránsito")
@@ -180,7 +180,7 @@ def receive_transfer(session, transfer_id, reference):
         logistics_audit(session, row, 'receive', 'EN_TRANSITO', 'RECIBIDA', unit_id)
         session.execute(text("UPDATE blood_units SET owner_institution_id=:dst,state=:state,reservation_at=NULL WHERE id=:id"), {"dst": row["destination_institution_id"], "state": new_state, "id": unit_id})
         session.execute(text("INSERT INTO audit_events(unit_id,previous_state,new_state,reason,source) VALUES (:id,'reservada',:state,'recepción de transferencia','network')"), {"id": unit_id, "state": new_state})
-    now = datetime.now(timezone.utc)
+    now = now or datetime.now(timezone.utc)
     session.execute(text("UPDATE network_transfers SET state='RECIBIDA',received_at=:now WHERE id=:id"), {"now": now, "id": row["id"]})
     session.commit()
     return {"transfer_id": transfer_id, "status": "RECIBIDA", "units": unit_ids}
