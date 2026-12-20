@@ -1,4 +1,5 @@
 import json
+from datetime import date
 from fastapi import FastAPI, HTTPException, Depends
 from sqlalchemy import text
 from app.db import SessionLocal
@@ -6,6 +7,9 @@ from app.schemas import ReservationRequest, UnitCreate
 from app.domain.rules import expiration_date
 from app.services.core import reserve
 from app.services.maintenance import maintain
+from app.services.alerts import expiry_alerts, stock_alerts, eligible_donors
+from app.services.recommendations import weekly_recommendations
+from pathlib import Path
 from app.config import get_settings
 from app.db import database_ready
 
@@ -157,3 +161,32 @@ def discard(unit_id: str, db=Depends(session)):
     )
     db.commit()
     return {"unit_id": unit_id, "status": "discarded"}
+
+
+def reference_date(value: str | None = None):
+    if value is None:
+        return settings.reference_date
+    try:
+        return date.fromisoformat(value)
+    except ValueError as exc:
+        raise HTTPException(422, "reference_date debe usar YYYY-MM-DD") from exc
+
+
+@app.get("/alerts/expiry", tags=["alerts"])
+def get_expiry_alerts(reference: str | None = None, db=Depends(session)):
+    return expiry_alerts(db, reference_date(reference))
+
+
+@app.get("/alerts/stock", tags=["alerts"])
+def get_stock_alerts(reference: str | None = None, db=Depends(session)):
+    return stock_alerts(db, reference_date(reference))
+
+
+@app.get("/donors/{group}/eligible", tags=["donors"])
+def get_eligible_donors(group: str, reference: str | None = None, db=Depends(session)):
+    return eligible_donors(db, group, reference_date(reference))
+
+
+@app.get("/recommendations/weekly", tags=["recommendations"])
+def get_weekly_recommendations(reference: str | None = None, db=Depends(session)):
+    return weekly_recommendations(db, reference_date(reference), Path("data/official"))

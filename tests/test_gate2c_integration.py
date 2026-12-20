@@ -84,7 +84,9 @@ def test_ca5_repeated_request_creates_one_reservation(db):
     second = reserve(db, request("CA5"), date(2026, 12, 16))
     assert first == second
     assert db.execute(text("SELECT count(*) FROM reservations")).scalar() == 1
-    assert db.execute(text("SELECT count(*) FROM audit_events WHERE request_id='CA5'")).scalar() == 1
+    assert (
+        db.execute(text("SELECT count(*) FROM audit_events WHERE request_id='CA5'")).scalar() == 1
+    )
 
 
 def test_ca6_expired_unit_is_rejected_and_discard_persists(db):

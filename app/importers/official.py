@@ -57,16 +57,33 @@ def import_official(session: Session, root: Path) -> dict:
     with (base / "donantes.csv").open(encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
             donor_received += 1
-            exists = session.execute(text("SELECT 1 FROM donors WHERE donor_id=:id"), {"id": row["donante_id"]}).scalar()
+            exists = session.execute(
+                text("SELECT 1 FROM donors WHERE donor_id=:id"), {"id": row["donante_id"]}
+            ).scalar()
             if exists:
                 donor_duplicates += 1
                 continue
-            session.execute(text("INSERT INTO donors(donor_id,blood_group,last_donation_date,deferred) VALUES (:id,:group,:last,:deferred)"), {"id": row["donante_id"], "group": row["grupo"], "last": date.fromisoformat(row["fecha_ultima_donacion"]), "deferred": row["diferido"] == "si"})
+            session.execute(
+                text(
+                    "INSERT INTO donors(donor_id,blood_group,last_donation_date,deferred) VALUES (:id,:group,:last,:deferred)"
+                ),
+                {
+                    "id": row["donante_id"],
+                    "group": row["grupo"],
+                    "last": date.fromisoformat(row["fecha_ultima_donacion"]),
+                    "deferred": row["diferido"] == "si",
+                },
+            )
             donor_imported += 1
     threshold_data = json.loads((base / "umbrales.json").read_text(encoding="utf-8-sig"))
     threshold_imported = 0
     for group, minimum in threshold_data["umbral_stock_disponible_por_grupo"].items():
-        session.execute(text("INSERT INTO thresholds(component,blood_group,minimum_stock) VALUES ('globulos_rojos',:group,:minimum) ON CONFLICT (component,blood_group) DO UPDATE SET minimum_stock=excluded.minimum_stock"), {"group": group, "minimum": minimum})
+        session.execute(
+            text(
+                "INSERT INTO thresholds(component,blood_group,minimum_stock) VALUES ('globulos_rojos',:group,:minimum) ON CONFLICT (component,blood_group) DO UPDATE SET minimum_stock=excluded.minimum_stock"
+            ),
+            {"group": group, "minimum": minimum},
+        )
         threshold_imported += 1
     catalog_imported = 0
     for path in (base / "codigos_n231").glob("*.csv"):
@@ -75,8 +92,32 @@ def import_official(session: Session, root: Path) -> dict:
             for row in csv.reader(f, delimiter=";"):
                 if len(row) != 2 or row[0] == "Código":
                     continue
-                session.execute(text("INSERT INTO catalog_entries(catalog,code,label) VALUES (:catalog,:code,:label) ON CONFLICT (catalog,code) DO UPDATE SET label=excluded.label"), {"catalog": catalog, "code": row[0], "label": row[1]})
+                session.execute(
+                    text(
+                        "INSERT INTO catalog_entries(catalog,code,label) VALUES (:catalog,:code,:label) ON CONFLICT (catalog,code) DO UPDATE SET label=excluded.label"
+                    ),
+                    {"catalog": catalog, "code": row[0], "label": row[1]},
+                )
                 catalog_imported += 1
-    request_count = sum(1 for line in (base / "solicitudes.jsonl").open(encoding="utf-8-sig") if line.strip())
+    request_count = sum(
+        1 for line in (base / "solicitudes.jsonl").open(encoding="utf-8-sig") if line.strip()
+    )
     session.commit()
-    return {"units": {"received": received, "imported": imported, "duplicates": duplicates, "rejected": 0}, "donors": {"received": donor_received, "imported": donor_imported, "duplicates": donor_duplicates}, "establishments": 1, "thresholds": threshold_imported, "catalog_entries": catalog_imported, "requests_available": request_count, "requests_executed": 0}
+    return {
+        "units": {
+            "received": received,
+            "imported": imported,
+            "duplicates": duplicates,
+            "rejected": 0,
+        },
+        "donors": {
+            "received": donor_received,
+            "imported": donor_imported,
+            "duplicates": donor_duplicates,
+        },
+        "establishments": 1,
+        "thresholds": threshold_imported,
+        "catalog_entries": catalog_imported,
+        "requests_available": request_count,
+        "requests_executed": 0,
+    }
