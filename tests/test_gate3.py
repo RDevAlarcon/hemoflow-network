@@ -53,7 +53,12 @@ def db():
         ),
         {"i": inst},
     )
-    s.execute(text("INSERT INTO blood_units(unit_id,owner_institution_id,blood_group,component,extraction_date,expiration_date,state,reservation_date_known) VALUES ('CA4-RBC',:i,'B+','globulos_rojos','2026-11-05','2026-12-17','disponible',true),('CA4-PLT',:i,'A+','plaquetas','2026-12-12','2026-12-17','disponible',true)"), {"i": inst})
+    s.execute(
+        text(
+            "INSERT INTO blood_units(unit_id,owner_institution_id,blood_group,component,extraction_date,expiration_date,state,reservation_date_known) VALUES ('CA4-RBC',:i,'B+','globulos_rojos','2026-11-05','2026-12-17','disponible',true),('CA4-PLT',:i,'A+','plaquetas','2026-12-12','2026-12-17','disponible',true)"
+        ),
+        {"i": inst},
+    )
     for donor, group, last, deferred in [
         ("D89", "O+", "2026-09-18", False),
         ("D90", "O+", "2026-09-17", False),

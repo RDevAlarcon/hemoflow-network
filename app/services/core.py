@@ -16,6 +16,10 @@ def fingerprint(request: ReservationRequest) -> str:
 
 def reserve(session: Session, request: ReservationRequest, reference: date) -> dict:
     fp = fingerprint(request)
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:request_id, 0))"),
+        {"request_id": request.request_id},
+    )
     existing = (
         session.execute(
             text(
