@@ -5,6 +5,26 @@ from pathlib import Path
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.domain.rules import expiration_date
+from app.domain.rules import GROUPS, STATES, LIFE_DAYS
+
+
+def validate_unit_row(row: dict) -> None:
+    required = {"unidad_id", "grupo", "componente", "fecha_extraccion", "estado"}
+    missing = required - row.keys()
+    if missing:
+        raise ValueError(f"campos faltantes: {sorted(missing)}")
+    if not row["unidad_id"]:
+        raise ValueError("unidad_id vacío")
+    if row["grupo"] not in GROUPS:
+        raise ValueError(f"grupo desconocido: {row['grupo']}")
+    if row["componente"] not in LIFE_DAYS:
+        raise ValueError(f"componente desconocido: {row['componente']}")
+    if row["estado"] not in STATES:
+        raise ValueError(f"estado desconocido: {row['estado']}")
+    try:
+        date.fromisoformat(row["fecha_extraccion"])
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"fecha inválida: {row['fecha_extraccion']}") from exc
 
 
 def import_official(session: Session, root: Path) -> dict:
@@ -29,6 +49,7 @@ def import_official(session: Session, root: Path) -> dict:
     with (base / "unidades.csv").open(encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
             received += 1
+            validate_unit_row(row)
             exists = session.execute(
                 text("SELECT 1 FROM blood_units WHERE unit_id=:id"), {"id": row["unidad_id"]}
             ).scalar()
