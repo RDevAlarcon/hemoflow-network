@@ -53,6 +53,7 @@ def db():
         ),
         {"i": inst},
     )
+    s.execute(text("INSERT INTO blood_units(unit_id,owner_institution_id,blood_group,component,extraction_date,expiration_date,state,reservation_date_known) VALUES ('CA4-RBC',:i,'B+','globulos_rojos','2026-11-05','2026-12-17','disponible',true),('CA4-PLT',:i,'A+','plaquetas','2026-12-12','2026-12-17','disponible',true)"), {"i": inst})
     for donor, group, last, deferred in [
         ("D89", "O+", "2026-09-18", False),
         ("D90", "O+", "2026-09-17", False),
@@ -78,6 +79,7 @@ def test_expiry_alert_windows_and_exclusions(db):
     assert "RBC-3" in ids and "PLT-1" in ids and "PLT-2" not in ids
     assert "OLD-1" not in ids and "DISC-1" not in ids
     assert all(a["state"] != "transfundida" for a in alerts if a["alert_type"] == "expiry")
+    assert {a["unit_id"] for a in alerts} >= {"RBC-3", "PLT-1", "CA4-RBC", "CA4-PLT"}
 
 
 def test_stock_alerts_strict_threshold_and_exclusions(db):
@@ -85,7 +87,7 @@ def test_stock_alerts_strict_threshold_and_exclusions(db):
     by = {a["blood_group"]: a for a in alerts}
     assert by["O+"]["stock"] == 1 and by["O+"]["deficit"] == 24
     assert by["A+"]["stock"] == 1 and by["A+"]["deficit"] == 19
-    assert by["B+"]["stock"] == 0 and by["B+"]["deficit"] == 10
+    assert by["B+"]["stock"] == 1 and by["B+"]["deficit"] == 9
 
 
 def test_donor_eligibility_exact_90_and_order(db):

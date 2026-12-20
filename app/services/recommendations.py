@@ -1,6 +1,6 @@
 import json
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 def weekly_recommendations(session: Session, reference: date, official_root: Path) -> list[dict]:
     base = official_root / "02_banco_sangre"
+    horizon_end = reference + timedelta(days=7)
     requests = []
     seen = set()
     for line in (base / "solicitudes.jsonl").open(encoding="utf-8-sig"):
@@ -34,10 +35,10 @@ def weekly_recommendations(session: Session, reference: date, official_root: Pat
         session.execute(
             text("""SELECT g.blood_group,COALESCE(COUNT(u.id),0) AS inventory,t.minimum_stock FROM
         (SELECT unnest(ARRAY['O-','O+','A-','A+','B-','B+','AB-','AB+']) AS blood_group) g
-        LEFT JOIN blood_units u ON u.blood_group=g.blood_group::blood_group AND u.component='globulos_rojos' AND u.state='disponible' AND u.expiration_date > :ref
+        LEFT JOIN blood_units u ON u.blood_group=g.blood_group::blood_group AND u.component='globulos_rojos' AND u.state='disponible' AND u.expiration_date > :horizon_end
         LEFT JOIN thresholds t ON t.blood_group=g.blood_group::blood_group AND t.component='globulos_rojos'
         GROUP BY g.blood_group,t.minimum_stock ORDER BY g.blood_group"""),
-            {"ref": reference},
+            {"horizon_end": horizon_end},
         )
         .mappings()
         .all()
@@ -55,6 +56,7 @@ def weekly_recommendations(session: Session, reference: date, official_root: Pat
                 "method": "baseline_deduplicated_daily_requests_x7",
                 "evaluation_date": reference,
                 "horizon_days": 7,
+                "horizon_end": horizon_end,
                 "observations": len(requests),
                 "demand_projected": projected,
                 "inventory_utilizable": inventory,

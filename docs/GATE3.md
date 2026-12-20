@@ -11,7 +11,7 @@ Las consultas son de solo lectura y no modifican inventario.
 
 ## Método de recomendación
 
-Se deduplican solicitudes JSONL por contenido funcional, sin ejecutarlas. La demanda semanal se extrapola como solicitudes observadas por grupo multiplicadas por siete. La recomendación es `max(0, demanda proyectada + umbral oficial - inventario disponible no vencido)`, sin entradas confirmadas. Es una extrapolación conservadora, no una predicción estadística validada: el archivo oficial cubre una sola fecha y no permite inferir estacionalidad.
+Se deduplican solicitudes JSONL por contenido funcional, sin ejecutarlas. La demanda semanal se extrapola como solicitudes observadas por grupo multiplicadas por siete. El inventario utilizable del horizonte excluye unidades que vencen entre la fecha de evaluación y el final de los siete días. La recomendación es `max(0, demanda proyectada + umbral oficial - inventario utilizable durante el horizonte)`, sin entradas confirmadas. Es una extrapolación conservadora, no una predicción estadística validada: el archivo oficial cubre una sola fecha y no permite inferir estacionalidad.
 
 ## Limitaciones
 
