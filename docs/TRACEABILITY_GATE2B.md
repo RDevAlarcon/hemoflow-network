@@ -1,5 +1,29 @@
 # Trazabilidad R1–R8 y CA1–CA7
 
+## Cierre vigente Gate 5B.3
+
+Suite completa PostgreSQL: **269 aprobadas**, cero fallidas/omitidas, 29,92 s.
+La matriz oficial R1–R8/CA1–CA7 inferior conserva su implementación y evidencias;
+todos esos casos se reejecutaron sin cambios de expectativas. También pasan las
+64 combinaciones, cinco regresiones, concurrencia, idempotencia, tres bonus,
+30/12/18 y umbrales institucionales. Reconciliación 200/80/1/8/398/40; datos y
+recomendaciones oficiales preservados. Alembic permanece en 0004.
+
+| Extensión propia Intelligence | Implementación | Evidencia real | Estado |
+|---|---|---|---|
+| Dataset sintético separado, FEFO y balances | synthetic.py | test_intelligence_synthetic.py, 26 casos | Implementado/probado |
+| Target, lags, purga y validación temporal | features.py, evaluation.py, training.py | test_intelligence_training.py, 22 casos | Implementado/probado |
+| Baseline congelado, inferencia al cierre | baseline.py, inference.py | test_intelligence_api.py; coincidencia con 2.640 predicciones | Implementado/probado |
+| Cinco GET y datos para dashboard sin interfaz | api.py, contracts.py | test_intelligence_api.py, 25 casos HTTP/servicio | Implementado/probado |
+| Ausencia/corrupción de artefactos y arranque | servicio lazy, SHA-256 por petición | casos absent/corrupt/wrong_selection y caché | Implementado/probado |
+| Aislamiento clínico y no alteración de archivos | sin dependencia de sesión clínica ni ML | rutas GET, hashes antes/después, conteos públicos idénticos | Implementado/probado |
+
+48 pruebas Intelligence previas y 25 nuevas conservadas junto con las 196 del
+backend. Las métricas son de simulación, no aprobación clínica. La rama de
+permutación para un ganador aprendido no se ejecutó porque ganó el baseline.
+No se integra al motor determinista oficial ni se inicia Gate 5C. Historial de
+gates previos y sus limitaciones se conserva a continuación.
+
 ## Cierre vigente Gate 5A-D4.2
 
 Suite ejecutada: 196 aprobadas, cero fallidas/omitidas; cinco regresiones originales y 27 casos nuevos de D4.1 conservados. Estado técnico: implementado/probado dentro del alcance documentado, no certificación clínica ni productiva. Tres bonus: auditoría atómica, concurrencia PostgreSQL y recomendaciones por cantidades deduplicadas. Integración N231 (398 códigos), red 30/12/18 y umbrales jerárquicos probados. Seguridad previa al commit satisfactoria; cierre mediante un único commit local autorizado, sin publicación. Ver GATE5A.md y GATE5A_D4_AUDIT.md para evidencias y límites. Las secciones posteriores conservan registros históricos por gate.

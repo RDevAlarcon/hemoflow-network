@@ -1,5 +1,36 @@
 # HemoFlow Network
 
+## Cierre vigente Gate 5B.3
+
+**PASS técnico: 269 pruebas aprobadas**, cero fallidas/omitidas, suite completa
+incluyendo PostgreSQL real. Se preservan R1–R8, CA1–CA7, tres bonus oficiales,
+30/12/18, umbrales institucionales y cinco regresiones. Intelligence es una
+extensión experimental de solo lectura, independiente del inventario clínico.
+Ganador congelado: **media móvil de 28 días**, `max(0, 7 * media_28)`; no se
+cambió la selección ni se reentrenó con test. Linear, Ridge, Random Forest y HGB
+no superaron consistentemente al baseline en la validación temporal.
+
+Test sintético: MAE 6,4676, RMSE 10,6283, WAPE 15,073%, Bias −1,8089; O negativo
+WAPE 20,59%. Hay subestimación y no existe evidencia de generalización clínica.
+
+Cinco GET: `/intelligence/status`, `/intelligence/models`, `/intelligence/forecast`,
+`/intelligence/evaluation`, `/intelligence/dataset/summary`. Sin escrituras SQL ni
+carga Joblib. Sin artefactos la API principal inicia normalmente: status informa
+unavailable; las consultas que los requieren devuelven 503 e instrucciones.
+No se genera ni entrena durante arranque o peticiones. Ver contratos y comandos en
+[INTELLIGENCE_API.md](docs/INTELLIGENCE_API.md), metodología y resultados en
+[INTELLIGENCE_TRAINING.md](docs/INTELLIGENCE_TRAINING.md),
+[Model Card](docs/INTELLIGENCE_MODEL_CARD.md) y
+[dataset](docs/INTELLIGENCE_DATASET.md). Instalación ML opcional:
+`.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements-ml.txt`.
+
+Los datos sintéticos y artefactos se regeneran y están excluidos de Git. El backend
+no depende de paquetes ML para servir la inferencia baseline. Prototipo no validado
+clínicamente; autenticación/autorización fuera del alcance oficial y obligatorias
+antes de uso productivo. Supervisión humana requerida. Gate 5C no iniciado.
+
+## Registro histórico del cierre Gate 5A
+
 Cierre técnico Gate 5A-D4.2: **PASS**, 196 pruebas aprobadas. R1–R8, CA1–CA7, los tres bonus, el escenario interhospitalario 30/12/18 y los umbrales institucionales cuentan con evidencia en el alcance del prototipo. Las cinco regresiones originales se conservan y pasan. Resultado final, causas corregidas y tabla semanal en [GATE5A_D4_AUDIT.md](docs/GATE5A_D4_AUDIT.md); arquitectura y matriz en [GATE5A.md](docs/GATE5A.md). El cierre se registra mediante un único commit local de consolidación, consultable con `git log -1`; Gate 5B no está autorizado.
 
 Limitaciones explícitas: prototipo no validado clínicamente; autenticación/autorización de usuarios fuera del alcance oficial y obligatorias antes de producción; reservas históricas sin fecha requieren regularización explícita; respaldos verificados estructuralmente sin restauración efectiva; recomendaciones deterministas basadas en un único día observado, sin validación predictiva clínica. No exponer la API públicamente.

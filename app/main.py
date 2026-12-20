@@ -20,9 +20,11 @@ from app.services.network import (
 from pathlib import Path
 from app.config import get_settings
 from app.db import database_ready
+from app.intelligence.api import router as intelligence_router
 
 settings = get_settings()
 app = FastAPI(title="HemoFlow Network", version=settings.app_version)
+app.include_router(intelligence_router)
 
 
 @app.exception_handler(InstitutionNotFound)
