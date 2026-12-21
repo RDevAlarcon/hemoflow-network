@@ -1,5 +1,7 @@
 # Trazabilidad R1–R8 y CA1–CA7
 
+**Documento histórico:** las cifras/estados siguientes describen cada Gate. Para evaluación actual use [TRACEABILITY.md](TRACEABILITY.md) y [EVALUATOR_GUIDE.md](EVALUATOR_GUIDE.md): cierre Gate 6.2.1, 355 pruebas aprobadas y reproducción independiente. Los bloqueos de etapas anteriores no representan el estado vigente.
+
 Gate 5C.4: integración interactiva **pendiente/bloqueada**, sin alterar el estado
 de requisitos oficiales previamente aprobados. Infraestructura hemoflow_demo y
 rol aislado verificados; cinco historias y 30/12/18 no acreditados en la nueva UI.

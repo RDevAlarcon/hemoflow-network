@@ -81,3 +81,6 @@ Cualquier siguiente integración requiere autorización humana; Gate 5C no inici
 
 Implementación, entrenamiento y pruebas asistidos por Codex bajo autorización
 humana. Aprobación clínica, normativa o productiva: **inexistente**.
+# Actualización de reproducción independiente
+
+Gate 6.2.1 regeneró dataset y entrenamiento en una copia independiente, sin copiar los artefactos principales. Volvió a seleccionar moving_28 y reprodujo MAE 6,4676, RMSE 10,6283, WAPE 15,073 % y sesgo −1,8089; duración real 183,39 s. No se modificó el modelo original usando el test. Esta reproducción sintética no aporta validación clínica o evidencia de generalización hospitalaria. [Guía de evaluación](EVALUATOR_GUIDE.md) y [evidencia](GATE6_2_REPRODUCIBILITY.md). Las cifras por Gate que siguen se conservan como contexto histórico.

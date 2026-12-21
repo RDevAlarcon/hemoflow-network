@@ -1,157 +1,183 @@
 # HemoFlow Network
 
-Estado vigente 5C.4.1: recuperación técnica PASS, 344 pruebas aprobadas. Demo
-rehabilitada en http://127.0.0.1:8032/dashboard tras comprobar seguridad/aislamiento;
-su sesión persistente permanece inicial e intacta. Bloqueo anterior archivado, no
-eliminado; guardas permanentes activas. Alcance de exposición histórica aún
-indeterminado; rotación preventiva de hemoflow_app pendiente de autorización
-antes de publicar. Los avisos inferiores de bloqueo son registro histórico.
-No se inicia 5C.4.2; ver INTERACTIVE_DEMO.md para evidencia vigente.
+**Gestión inteligente y colaborativa de inventario sanguíneo.**
 
-Contención de 5C.4: secreto CSRF demostrativo reemplazado bajo autorización;
-contraseñas PostgreSQL intactas. Demo continúa detenido y bloqueado. La URL
-observada corresponde a la conexión de aplicación oficial heredada por el runner;
-su exposición completa no puede determinarse sin el registro original íntegro.
-No reanudar hasta revisión de seguridad; ver INTERACTIVE_DEMO.md.
+Desarrollado para **UC CHRISTUS AI Build Day — Problema 2, Back-end e integraciones: «Banco de sangre, que no se venza ni falte»**.
 
-Estado Gate 5C.4: **PARTIAL / bloqueo de seguridad demostrativo**. Base y rol demo
-aislados creados, pero la instancia 8032 está detenida por exposición de la clave
-CSRF demo en salida de pruebas. No reiniciar hasta autorización y reemplazo del
-secreto nuevo. La aplicación oficial 8030 sigue operativa; no se modificaron sus
-credenciales ni datos. Implementación parcial y recuperación en
-[INTERACTIVE_DEMO.md](docs/INTERACTIVE_DEMO.md). No se declara validación de los
-cinco flujos interactivos ni del 30/12/18 en este nuevo entorno.
+**Autor: Ricardo Alexis Alarcón Castro.** Prototipo con datos ficticios, sin validación clínica ni uso hospitalario real acreditado.
 
-## Dashboard funcional — Gate 5C.2
+HemoFlow aborda pérdidas por vencimiento, escasez de grupos sanguíneos, uso innecesario de O− y dificultades de coordinación. Ayuda a anticipar abastecimiento y priorizar donantes mediante tres pilares:
 
-Conserva el diseño aprobado y ofrece seis módulos reales de consulta: red,
-solicitudes, Intelligence, inventario, donantes y auditoría. Acceso local:
-http://127.0.0.1:8030/dashboard. Inventario/auditoría incluyen filtros y páginas;
-Intelligence consume los cinco GET congelados con SVG y forecast 10,75 verificable.
-**Escrituras deshabilitadas**: sin entorno persistente de demostración aislado no
-se permite afectar datos oficiales desde la UI. Red 30/12/18 reproduce evidencia
-real grabada de una prueba aislada, explícitamente no es ejecución en vivo.
-Generarla con `.\.venv\Scripts\python.exe scripts/capture_network_demo.py`.
-Sin modelos/artefactos, se muestran instrucciones y el resto de vistas continúa.
-Contratos, restricciones y verificación visual pendiente en
-[DASHBOARD.md](docs/DASHBOARD.md). No hay autenticación ficticia, recursos CDN o
-autoridad clínica del navegador. Gate 5C.3 no iniciado.
+1. **Motor transfusional determinista y transaccional:** compatibilidad ABO/Rh de glóbulos rojos, prioridad de grupo idéntico, FEFO y reservas completas sin dobles asignaciones.
+2. **Red colaborativa interhospitalaria:** disponibilidad compartida, protección del stock mínimo, reserva logística, despacho, recepción y custodia trazable.
+3. **Proyección experimental de demanda:** evaluación temporal sobre datos sintéticos. Apoya la planificación; **no decide compatibilidad, reservas, transfusiones o descartes**.
 
-## Cierre vigente Gate 5B.3
+**Evidencia técnica:** 355 pruebas aprobadas, cero fallidas y cero omitidas, en instalación independiente con PostgreSQL real. No equivale a validación clínica.
 
-**PASS técnico: 269 pruebas aprobadas**, cero fallidas/omitidas, suite completa
-incluyendo PostgreSQL real. Se preservan R1–R8, CA1–CA7, tres bonus oficiales,
-30/12/18, umbrales institucionales y cinco regresiones. Intelligence es una
-extensión experimental de solo lectura, independiente del inventario clínico.
-Ganador congelado: **media móvil de 28 días**, `max(0, 7 * media_28)`; no se
-cambió la selección ni se reentrenó con test. Linear, Ridge, Random Forest y HGB
-no superaron consistentemente al baseline en la validación temporal.
+[Guía del evaluador](docs/EVALUATOR_GUIDE.md) · [Trazabilidad](docs/TRACEABILITY.md) · [Model Card](docs/INTELLIGENCE_MODEL_CARD.md)
 
-Test sintético: MAE 6,4676, RMSE 10,6283, WAPE 15,073%, Bias −1,8089; O negativo
-WAPE 20,59%. Hay subestimación y no existe evidencia de generalización clínica.
+## ¿Qué ocurre si se solicitan 30 unidades O− y solo hay 12?
 
-Cinco GET: `/intelligence/status`, `/intelligence/models`, `/intelligence/forecast`,
-`/intelligence/evaluation`, `/intelligence/dataset/summary`. Sin escrituras SQL ni
-carga Joblib. Sin artefactos la API principal inicia normalmente: status informa
-unavailable; las consultas que los requieren devuelven 503 e instrucciones.
-No se genera ni entrena durante arranque o peticiones. Ver contratos y comandos en
-[INTELLIGENCE_API.md](docs/INTELLIGENCE_API.md), metodología y resultados en
-[INTELLIGENCE_TRAINING.md](docs/INTELLIGENCE_TRAINING.md),
-[Model Card](docs/INTELLIGENCE_MODEL_CARD.md) y
-[dataset](docs/INTELLIGENCE_DATASET.md). Instalación ML opcional:
-`.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements-ml.txt`.
+La solicitud inicial se **rechaza atómicamente**: no hay reserva parcial ni stock negativo. Hospital A conserva sus 12 unidades y se informa un déficit de 18. Hospital B tiene 20 y Hospital C tiene 18; cada proveedor protege un mínimo de 10. Un coordinador puede solicitar dos traslados independientes: B aporta 10 y C aporta 8.
 
-Los datos sintéticos y artefactos se regeneran y están excluidos de Git. El backend
-no depende de paquetes ML para servir la inferencia baseline. Prototipo no validado
-clínicamente; autenticación/autorización fuera del alcance oficial y obligatorias
-antes de uso productivo. Supervisión humana requerida. Gate 5C no iniciado.
+```mermaid
+flowchart LR
+    B["Hospital B: 20 iniciales; conserva 10"] -->|"Traslada 10"| A["Hospital A: 12 iniciales; 30 al recibir"]
+    C["Hospital C: 18 iniciales; conserva 10"] -->|"Traslada 8"| A
+    R["Solicitud inicial: rechazada; déficit 18"] -.->|"Acciones explícitas del coordinador"| A
+    A --> N["Nueva solicitud: reserva 30 unidades"]
+```
 
-## Registro histórico del cierre Gate 5A
+Cada traslado exige **crear → reservar → despachar → recibir**. Las unidades en tránsito no están disponibles clínicamente. Tras recibir, A dispone de 30 y B/C conservan 10 cada uno: **se conservan las 50 unidades O− originales**. Una nueva solicitud, con otro identificador, reserva las 30; la inicial conserva su rechazo histórico idempotente.
 
-Cierre técnico Gate 5A-D4.2: **PASS**, 196 pruebas aprobadas. R1–R8, CA1–CA7, los tres bonus, el escenario interhospitalario 30/12/18 y los umbrales institucionales cuentan con evidencia en el alcance del prototipo. Las cinco regresiones originales se conservan y pasan. Resultado final, causas corregidas y tabla semanal en [GATE5A_D4_AUDIT.md](docs/GATE5A_D4_AUDIT.md); arquitectura y matriz en [GATE5A.md](docs/GATE5A.md). El cierre se registra mediante un único commit local de consolidación, consultable con `git log -1`; Gate 5B no está autorizado.
+No hay traslados automáticos ni una transacción distribuida global entre proveedores. [Prueba real 30/12/18](tests/test_gate5a_network_demo.py) y [demostración HTTP independiente](docs/GATE6_2_REPRODUCIBILITY.md).
 
-Limitaciones explícitas: prototipo no validado clínicamente; autenticación/autorización de usuarios fuera del alcance oficial y obligatorias antes de producción; reservas históricas sin fecha requieren regularización explícita; respaldos verificados estructuralmente sin restauración efectiva; recomendaciones deterministas basadas en un único día observado, sin validación predictiva clínica. No exponer la API públicamente.
+## Arquitectura y decisiones
 
-Gate 5A-D3.3: umbrales institucionales jerárquicos en migración `0004_institutional_thresholds`. La personalización por establecimiento/grupo prevalece sobre el global oficial; cero es válido. Sin ninguno, las unidades afectadas no son transferibles. Consultar el contrato y las evidencias en [GATE5A.md](docs/GATE5A.md#umbrales-institucionales-jerarquicos-gate-5a-d33). Los endpoints de configuración carecen de autenticación en este prototipo y requieren autenticación/autorización antes de cualquier uso productivo.
+```mermaid
+flowchart TD
+    UI["Interfaz local: Jinja2, HTML, CSS, JavaScript y SVG"] --> API["API FastAPI + Pydantic"]
+    API --> CORE["Dominio: compatibilidad, FEFO, estados e idempotencia"]
+    API --> NET["Red: custodia, stock mínimo y traslados"]
+    API --> DON["Alertas y gestión de donantes"]
+    CORE --> PG["PostgreSQL: transacciones, bloqueos e integridad"]
+    NET --> PG
+    DON --> PG
+    PG --> AUD["Auditoría de cambios confirmados"]
+    API --> INT["Intelligence: inferencia experimental de solo lectura"]
+    FILES["CSV sintéticos y artefactos verificados: escenario 2025"] --> INT
+```
 
-Procedimiento vigente de instalación desde cero y validación aislada: [PORTABILITY.md](docs/PORTABILITY.md). Incluye puertos alternativos autorizados, healthcheck TCP autenticado, preparación de fixtures y subred opcional. Complementa las instrucciones históricas de los gates anteriores.
+El **monolito modular** mantiene reglas, transacciones y despliegue local comprensibles sin microservicios, colas o coordinación distribuida innecesaria. API y presentación reutilizan servicios; JavaScript no es autoridad clínica. PostgreSQL gestiona concurrencia con transacciones, bloqueos de filas, orden de adquisición, restricciones y bloqueo transaccional por identificador de solicitud.
 
-Prototipo técnico para UC CHRISTUS AI Build Day, Problema 2: inventario de banco de sangre. Usa datos ficticios y no es un sistema clínico certificado.
+```mermaid
+flowchart LR
+    OFF["Aplicación oficial: dashboard de consulta"] --> DB1["hemoflow / hemoflow_app"]
+    DEMO["Demo: acciones protegidas sobre datos ficticios"] --> DB2["hemoflow_demo / hemoflow_demo_app"]
+    TEST["Pytest: base temporal o esquemas desechables"] --> DB3["hemoflow_test / hemoflow_test_app"]
+    INT["Intelligence sintético 2025"] --> ART["Archivos separados, sin escrituras clínicas"]
+```
 
-## Gate 1 y Gate 2
+Se reutiliza PostgreSQL, no credenciales ni permisos entre bases. Custodia y umbrales se revalidan al reservar: prevalece el institucional sobre el global y cero es válido. Sin política aplicable no se permite una transferencia que dependa de ella. El umbral logístico no prohíbe reservas clínicas locales.
 
-Gate 1 creó el entorno reproducible, PostgreSQL aislado, migración inicial y API mínima. Gate 2 implementa el núcleo determinista: cálculo de vencimiento, compatibilidad ABO/Rh para glóbulos rojos, priorización, reservas completas, idempotencia, descarte de vencidas, auditoría básica y mantenimiento de reservas.
+[Transacciones](docs/TRANSACTIONS.md) · [Estados](docs/STATE_MACHINE.md) · [Compatibilidad](docs/COMPATIBILITY.md) · [Red y decisiones técnicas](docs/GATE5A.md)
 
-## Instalación histórica
+## Instalación rápida — Windows verificado
 
-El procedimiento vigente con variables obligatorias, roles separados, healthcheck TCP y validación aislada está en [PORTABILITY.md](docs/PORTABILITY.md). Los comandos siguientes registran el arranque inicial y no sustituyen ese procedimiento completo.
+Requisitos: **Python 3.13**, Docker Desktop con Engine/Compose y puertos locales disponibles. Se verificaron Python 3.13.10, PostgreSQL 17.2 y una instalación independiente en 55431/8031/8033. Los predeterminados de desarrollo siguen siendo 55430/8030/8032. **Linux/macOS no se verificaron**.
+
+La URL de clonación será la entregada por el autor/organizador cuando se autorice publicación; no se presupone un remoto público. En una terminal PowerShell nueva:
 
 ```powershell
+git clone "URL_DEL_REPOSITORIO_ENTREGADO" hemoflow-network
+Set-Location hemoflow-network
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-Copy-Item .env.example .env
-docker compose up -d postgres
-.\.venv\Scripts\python.exe -m alembic upgrade head
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8030
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pip install -e .
 ```
 
-Swagger: `http://127.0.0.1:8030/docs`.
+La clonación remota es un paso de distribución, no ejecutado en la validación local, que utilizó `git archive`. Puede usar directamente la copia entregada. No omita instalar el paquete: permite cargar el plugin Pytest desde otro directorio.
 
-Endpoints Gate 2: `POST /units`, `GET /inventory`, `POST /reservations`, `POST /reservations/{id}/transfuse`, `POST /units/{unit_id}/discard` y `POST /maintenance`.
+Continúe con los [comandos de configuración privada, Compose, migraciones y arranque](docs/EVALUATOR_GUIDE.md). No hay credenciales predeterminadas. Nunca imprima `.env` ni la configuración Compose interpolada.
 
-## Verificación histórica
+| Modalidad | Uso | Prerrequisitos |
+|---|---|---|
+| **A. Sin dataset oficial** | API, Swagger, dashboard con estados vacíos y demo ficticia interactiva | Dependencias, secretos propios, bases migradas e inicialización demo explícita |
+| **B. Dataset UC CHRISTUS** | Importación, reconciliación y aceptación oficial | Paquete obtenido por canal autorizado, excluido de Git |
+| **C. Intelligence** | Comparación experimental, evaluación y proyección | Dependencias ML opcionales y artefactos regenerados explícitamente |
 
-Para preservar datos preexistentes de pruebas, la verificación actual utiliza `./.venv/Scripts/python.exe scripts/validate_rotation.py`, exclusivamente sobre el entorno principal autorizado y un esquema temporal de hemoflow_test. Las cinco regresiones originales de D4 ya pasan tras D4.1; no eliminarlas ni omitirlas.
+La guía usa http://127.0.0.1:8031/docs, http://127.0.0.1:8031/dashboard y http://127.0.0.1:8033/dashboard. Sin artefactos, Intelligence informa indisponibilidad e instrucciones; el núcleo inicia normalmente y no entrena automáticamente.
+
+## Cumplimiento del desafío
+
+| Obligatorio | Implementación y pruebas |
+|---|---|
+| R1 · Vencimientos | [rules.py](app/domain/rules.py), [pruebas](tests/test_rules.py): glóbulos rojos 42 días, plaquetas 5, plasma 365 |
+| R2 · Estados | [máquina de estados](docs/STATE_MACHINE.md), [transiciones](tests/test_state_machine_gate2b.py) |
+| R3 · ABO/Rh | [reglas](app/domain/rules.py), [matriz independiente de 64 combinaciones](tests/test_acceptance_gate2b.py) |
+| R4 · Prioridad y FEFO | [core.py](app/services/core.py), [CA1–CA3](tests/test_acceptance_gate2b.py), [fechas diferenciadas](tests/test_interactive_demo.py) |
+| R5 · Vencidas excluidas y descartadas | [mantenimiento](app/services/maintenance.py), [CA6](tests/test_gate2c_integration.py), [regresiones](tests/test_gate5a_d41_corrections.py) |
+| R6 · Idempotencia | [motor](app/services/core.py), [CA5](tests/test_gate2c_integration.py), [concurrencia](tests/test_gate4_concurrency.py) |
+| R7 · Alertas | [alerts.py](app/services/alerts.py), [límites y exclusiones](tests/test_gate3.py) |
+| R8 · Donantes elegibles | [servicio](app/services/alerts.py), [90 días y orden](tests/test_gate3.py), [CA7](tests/test_gate3_official.py) |
+
+**CA1–CA7:** U-102 por FEFO; U-302 preservando O−; rechazo A− incompatible; vencimientos y alertas oficiales; una reserva ante reintento; descarte persistente; D10 elegible y D11 no elegible. Nombres exactos y evidencia en la [matriz completa](docs/TRACEABILITY.md).
+
+**Tres bonificaciones:** [auditoría y rollback](tests/test_gate5a_traceability.py), [concurrencia real](tests/test_gate5a_concurrency.py) y [recomendación semanal determinista](tests/test_gate3.py). Red, umbrales institucionales, Intelligence y dashboard son extensiones propias, no requisitos obligatorios.
+
+**N231:** importación y trazabilidad de 398 entradas; referencias de región, comuna, servicio de salud y tipo de identificador contrastadas con los archivos proporcionados. No es integración institucional en vivo ni certificación normativa. [Importador](app/importers/official.py) y [alcance de trazabilidad](docs/TRACEABILITY.md).
+
+## Calidad reproducible
+
+Gate 6.2.1 ejecutó **355 pruebas, cero fallidas y cero omitidas**, en 45,78 s. Incluyen PostgreSQL real, conexiones concurrentes independientes, idempotencia, rollback, auditoría, conservación de inventario, separación institucional y 30/12/18. Ruff, pip check y Git fsck satisfactorios.
+
+Con las bases temporales y los [prerrequisitos de pruebas](docs/EVALUATOR_GUIDE.md) preparados:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip check
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe -m ruff check .
-.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m pip check
+git diff --check
+git fsck --full --strict
 ```
 
-PostgreSQL escucha solo en localhost:55430, con volumen y red exclusivos. La API escucha solo en 127.0.0.1:8030. HemoFlow Intelligence y la red interhospitalaria quedan fuera de Gate 1.
+No ejecutar pruebas destructivas contra datos que desee conservar. Se exige base `hemoflow_test`, rol exclusivo, host local, puerto autorizado e identidad efectiva; la demo utiliza esquemas desechables para sus pruebas. [Evidencia de instalación limpia](docs/GATE6_2_REPRODUCIBILITY.md).
 
-## Trazabilidad de Gate 1
+## HemoFlow Intelligence
 
-| Requisito | Estado en Gate 1 |
+**14.600 registros diarios agregados** = 365 fechas de 2025 × cinco establecimientos ficticios × ocho grupos, componente RBC, semilla 42. No son 14.600 días por hospital. Objetivo: suma de unidades **solicitadas** de t+1 a t+7, no demanda atendida.
+
+Se compararon medias móviles de 7/14/28 días, regresión lineal, Ridge, Random Forest e HistGradientBoosting. Partición cronológica 80/20 por fechas, cinco ventanas expansivas, separación de siete días, purga de objetivos y preprocesamiento dentro de cada fold. El test quedó reservado para la selección congelada.
+
+Ganador: **`moving_28`**, siete veces la demanda diaria media de los últimos 28 días, limitada a valores no negativos. Con historial limitado, un método sencillo puede evitar variabilidad y sobreajuste de modelos más complejos; aquí la selección dependió de validación, no de complejidad.
+
+| Test independiente sintético · horizonte siete días | Resultado |
+|---|---:|
+| Error absoluto medio (MAE) | 6,4676 unidades |
+| Raíz del error cuadrático medio (RMSE) | 10,6283 unidades |
+| Error porcentual ponderado (WAPE) | 15,073 % |
+| Sesgo: predicción menos demanda observada | −1,8089 unidades |
+| WAPE de O− | 20,59 % |
+
+El sesgo negativo indica subestimación; WAPE **no es exactitud**. La regeneración independiente de Gate 6.2.1 entrenó nuevamente los candidatos, seleccionó `moving_28` y reprodujo estas métricas en 183,39 s. No se ajustó el ganador usando el test.
+
+Resultados exclusivos de simulación: **no demuestran rendimiento hospitalario real ni validez clínica**. No se inventan intervalos de confianza ni causalidad. La inferencia baseline no carga modelos Joblib.
+
+[Dataset](docs/INTELLIGENCE_DATASET.md) · [Metodología y búsquedas](docs/INTELLIGENCE_TRAINING.md) · [Model Card](docs/INTELLIGENCE_MODEL_CARD.md) · [API y regeneración](docs/INTELLIGENCE_API.md)
+
+## Seguridad implementada y límites
+
+Transacciones, bloqueos, restricciones y claves foráneas protegen cambios confirmados. El descarte obligatorio y su auditoría persisten aunque se rechace la solicitud. Las consultas no ejecutan mantenimiento ni alteran inventario. La logística protege mínimos y custodia; recibir no crea unidades nuevas.
+
+Roles PostgreSQL separados, SCRAM, acceso local y secretos privados excluidos de Git. La escritura demo exige modo explícito, identidad de base/rol, origen, CSRF y confirmación humana. Se auditan operaciones efectivas, sin afirmar inmutabilidad criptográfica.
+
+**No hay autenticación ni autorización de usuarios finales** en el alcance del desafío. CSRF y aislamiento no las sustituyen: no exponer la API a Internet. La rotación preventiva ejecutada no elimina retrospectivamente una posible exposición histórica. El contenedor local conserva metadatos con un valor anterior invalidado; retirarlos requiere recreación autorizada. [Auditoría de seguridad](docs/GATE6_1_SECURITY.md).
+
+## Uso transparente de inteligencia artificial
+
+- **ChatGPT:** análisis del desafío, arquitectura, planificación por Gates, diseño de pruebas, revisión de informes y auditoría conceptual.
+- **Codex:** implementación asistida, generación de código y pruebas, depuración, documentación y correcciones.
+- **Ricardo Alexis Alarcón Castro:** dirección técnica, decisiones arquitectónicas, autorizaciones, supervisión, verificaciones manuales y validación de resultados.
+
+No se atribuye escritura manual de todo el código ni se presenta la IA como sustituto de supervisión humana. [Bitácora de IA](docs/AI_LOG.md).
+
+## Limitaciones y evolución posible
+
+Prototipo sin validación clínica; reglas simplificadas y compatibilidad limitada a glóbulos rojos. Datos oficiales ficticios y proyecciones sintéticas, sin integración hospitalaria real. Las reservas históricas sin fecha requieren regularización explícita; no se inventan fechas. No hay scheduler autónomo de mantenimiento.
+
+Respaldos verificados estructuralmente y por descifrado, **sin restauración real validada**. Advertencia externa Starlette/AnyIO pendiente; Linux/macOS no verificados. Producción exigiría autenticación/RBAC, evaluación de seguridad, validación clínica, interoperabilidad, transporte, cadena de frío y controles normativos adicionales.
+
+Integraciones y modelos con datos reales autorizados son posibilidades futuras, no capacidades existentes. No se concede aquí licencia ni autorización para redistribuir material del desafío.
+
+## Documentación para evaluación
+
+| Necesidad | Referencia |
 |---|---|
-| R1-R8 y CA1-CA7 | Planificado; no implementado ni aprobado |
-| Persistencia base, instituciones y auditoría | Implementado y migrado; pendiente de pruebas de negocio |
-| Idempotencia y concurrencia | Esquema y diseño documentados; motor pendiente de Gate 2 |
-| Datos oficiales | Extraídos de forma segura; no importados a tablas de negocio |
-| API `/health`, `/docs`, OpenAPI | Implementado y verificado |
-| PostgreSQL y separación de bases | Implementado y verificado |
+| Instalar y evaluar en orden | [Guía del evaluador](docs/EVALUATOR_GUIDE.md) |
+| Requisitos, aceptación y bonus | [Trazabilidad actual](docs/TRACEABILITY.md) |
+| Arquitectura y decisiones | [Red y custodia](docs/GATE5A.md), [transacciones](docs/TRANSACTIONS.md), [estados](docs/STATE_MACHINE.md) |
+| Interfaz y demo | [Dashboard](docs/DASHBOARD.md), [demo interactiva](docs/INTERACTIVE_DEMO.md) |
+| Evidencias técnicas | [Instalación independiente](docs/GATE6_2_REPRODUCIBILITY.md), [seguridad](docs/GATE6_1_SECURITY.md) |
+| Participación de IA | [AI_LOG](docs/AI_LOG.md) |
 
-## HemoFlow Intelligence — planificación
-
-Gate 5B queda condicionado a la aprobación humana. Se propone generar posteriormente un dataset sintético reproducible de 365 días, cinco instituciones y ocho grupos, separado de `data/official/`. La variable objetivo será la demanda de glóbulos rojos a siete días. Se comparará una media móvil contra modelos simples mediante validación cronológica, MAE, RMSE y WAPE, sin fuga temporal. Si no supera la línea base, se conservará el estimador estadístico. No se instalaron dependencias ML ni se generaron datasets en Gate 1.
-
-## Red interhospitalaria — planificación
-
-Gate 5A queda fuera de este gate. La evolución futura separará inventario propietario, inventario solicitante, disponibilidad, stock protegido, transferencia logística y reserva transfusional, con autorización y auditoría institucional. No se implementaron integraciones reales.
-
-## Bitácora de IA
-
-Codex asistió en diagnóstico, scaffolding y revisión de consistencia. Las decisiones funcionales, autorizaciones de gates y validación final corresponden al responsable humano.
-
-# Red interhospitalaria
-
-Configuración privada: copiar `.env.example` a `.env` y completar `DATABASE_URL`, `TEST_DATABASE_URL` y `MIGRATION_DATABASE_URL` con credenciales independientes. No hay contraseña predeterminada. Desarrollo usa `hemoflow_app` sobre `hemoflow`; pruebas usan `hemoflow_test_app` sobre `hemoflow_test`; migraciones usan la conexión administrativa. Generar tres contraseñas URL-safe independientes para las variables de Compose. No ejecutar `docker compose up` para aplicar secretos a un contenedor existente: requiere un procedimiento explícito separado.
-
-Las pruebas requieren `TEST_DATABASE_URL` local y base `hemoflow_test`, usuario `hemoflow_test_app` y un puerto que coincida con `TEST_DATABASE_ALLOWED_PORT` (55430 por defecto). Cada conexión verifica `current_database()` y `current_user`; la base configurada en `DATABASE_URL` debe ser diferente. No se permiten sobreescrituras mediante query string. El verificador `scripts/validate_rotation.py` es histórico y exclusivo del entorno principal hemoflow-postgres/55430: no debe ejecutarse para una instalación limpia independiente.
-
-El inicializador Docker solo actúa sobre volúmenes nuevos; para las migraciones iniciales usar `MIGRATION_DATABASE_URL`. La instalación nueva y su healthcheck autenticado están configurados para SCRAM. El contenedor preexistente conserva su healthcheck de readiness hasta una recreación expresamente autorizada; se verifica adicionalmente una consulta autenticada.
-
-Extensión propia: consultar [Gate 5A](docs/GATE5A.md) para contratos, matriz A–H, demostración 30/12/18 y tabla semanal. Migraciones: `./.venv/Scripts/python.exe -m alembic upgrade head`. Consultas analíticas admiten `institution_code`; sin filtro entregan una vista agregada. Recepción repetida devuelve HTTP 409 sin cambios adicionales. Prototipo ficticio sin validación clínica; transferencias transaccionales independientes.
-# Cierre de presentación Gate 5C
-
-## Instalación y prerrequisitos reproducibles
-
-En un entorno virtual Python 3.13 independiente: `python -m pip install --only-binary=:all: -r requirements-dev.txt -r requirements-ml.txt` y **`python -m pip install -e .`**. El segundo comando instala el propio paquete y permite cargar el plugin de seguridad desde otros directorios; requirements por sí solo no lo instala.
-
-Para puertos alternativos, configurar TEST_DATABASE_ALLOWED_PORT y las URLs privadas del PostgreSQL local independiente. `scripts/demo_environment.py setup` deriva el puerto PostgreSQL de DATABASE_URL y registra DEMO_DATABASE_ALLOWED_PORT en la configuración demo privada. DEMO_API_PORT controla el puerto HTTP autorizado, predeterminado 8032; para la validación se utilizó 8033. Se mantienen base/rol exactos, host local, origen, CSRF y comprobación PostgreSQL.
-
-La suite completa requiere el paquete oficial autorizado extraído localmente, las bases migradas y separadas, la demo preparada y artefactos/evidencias regenerados explícitamente. En una instalación temporal configurada, ejecutar `python scripts/prepare_reproducibility.py --train` para generar dataset, entrenamiento y evidencia desde la prueba real 30/12/18. No se copian artefactos del entorno principal ni se entrena al arrancar. El modo `--independent` de captura está destinado a la base temporal de pruebas configurada; no usar el runner histórico de rotación en instalaciones limpias. Consulte docs/GATE6_2_REPRODUCIBILITY.md para resultados y límites.
-
-Dashboard oficial: http://127.0.0.1:8030/dashboard (solo lectura). Entorno interactivo aislado: http://127.0.0.1:8032/dashboard. Confirmaciones específicas de cada operación, navegación contextual, cantidades reales y auditoría legible. Los cambios de presentación conservan contratos y reglas clínicas. Evidencias y límites actuales en [GATE5C](docs/GATE5C.md), [Dashboard](docs/DASHBOARD.md) y [demo](docs/INTERACTIVE_DEMO.md). No está autorizado iniciar Gate 6 ni publicar.
+Los informes por Gate y README anteriores se conservan en documentos históricos y Git. Sus cifras describen cada etapa; la referencia técnica vigente es Gate 6.2.1.
