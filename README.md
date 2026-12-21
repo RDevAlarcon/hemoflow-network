@@ -66,17 +66,19 @@ Se reutiliza PostgreSQL, no credenciales ni permisos entre bases. Custodia y umb
 
 Requisitos: **Python 3.13**, Docker Desktop con Engine/Compose y puertos locales disponibles. Se verificaron Python 3.13.10, PostgreSQL 17.2 y una instalación independiente en 55431/8031/8033. Los predeterminados de desarrollo siguen siendo 55430/8030/8032. **Linux/macOS no se verificaron**.
 
-La URL de clonación será la entregada por el autor/organizador cuando se autorice publicación; no se presupone un remoto público. En una terminal PowerShell nueva:
+El repositorio público de HemoFlow Network está disponible en [GitHub](https://github.com/RDevAlarcon/hemoflow-network). Su integridad fue verificada mediante una clonación independiente, confirmando la coincidencia del historial y del contenido versionado con la versión local auditada.
+
+Para comenzar la instalación, ejecute los siguientes comandos en una terminal PowerShell nueva:
 
 ```powershell
-git clone "URL_DEL_REPOSITORIO_ENTREGADO" hemoflow-network
+git clone https://github.com/RDevAlarcon/hemoflow-network.git
 Set-Location hemoflow-network
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pip install -e .
 ```
 
-La clonación remota es un paso de distribución, no ejecutado en la validación local, que utilizó `git archive`. Puede usar directamente la copia entregada. No omita instalar el paquete: permite cargar el plugin Pytest desde otro directorio.
+La **instalación independiente de Gate 6.2.1** partió de una exportación local de Git y verificó dependencias, bases nuevas, migraciones, demostración y 355 pruebas. Posteriormente, **Gate 6.5 verificó una clonación independiente desde GitHub**: coincidieron HEAD y árbol Git con la copia local, con 14 commits y 133 archivos en aquel cierre; la integridad y la auditoría de seguridad fueron satisfactorias. Esa clonación no repitió la instalación ni las pruebas funcionales. Las cifras corresponden a esa versión, no al número de commits posterior. No omita instalar el paquete: permite cargar el plugin Pytest desde otro directorio.
 
 Continúe con los [comandos de configuración privada, Compose, migraciones y arranque](docs/EVALUATOR_GUIDE.md). No hay credenciales predeterminadas. Nunca imprima `.env` ni la configuración Compose interpolada.
 
@@ -151,7 +153,7 @@ Transacciones, bloqueos, restricciones y claves foráneas protegen cambios confi
 
 Roles PostgreSQL separados, SCRAM, acceso local y secretos privados excluidos de Git. La escritura demo exige modo explícito, identidad de base/rol, origen, CSRF y confirmación humana. Se auditan operaciones efectivas, sin afirmar inmutabilidad criptográfica.
 
-**No hay autenticación ni autorización de usuarios finales** en el alcance del desafío. CSRF y aislamiento no las sustituyen: no exponer la API a Internet. La rotación preventiva ejecutada no elimina retrospectivamente una posible exposición histórica. El contenedor local conserva metadatos con un valor anterior invalidado; retirarlos requiere recreación autorizada. [Auditoría de seguridad](docs/GATE6_1_SECURITY.md).
+**No hay autenticación ni autorización de usuarios finales** en el alcance del desafío. CSRF y aislamiento no las sustituyen: no exponer la API a Internet. La publicación del código no implica que el sistema esté preparado para producción. Las verificaciones de seguridad, sus límites y las evidencias históricas se conservan en el [informe completo](docs/GATE6_1_SECURITY.md).
 
 ## Uso transparente de inteligencia artificial
 

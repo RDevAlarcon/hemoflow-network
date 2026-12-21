@@ -4,13 +4,16 @@
 
 Lea la introducción y el escenario 30/12/18 del [README](../README.md). El motor oficial es determinista; la red es una extensión colaborativa y la proyección es un experimento sintético. Ninguna proyección modifica decisiones transfusionales.
 
-Windows PowerShell y Python 3.13.10 verificados, Docker Desktop con PostgreSQL 17.2. Linux/macOS no verificados. Los comandos siguientes agrupan las mismas operaciones ejecutadas en Gate 6.2.1; no se repitieron durante este gate documental. Clonación remota pendiente de entrega/autorización; puede utilizar la copia del repositorio recibida.
+Windows PowerShell y Python 3.13.10 verificados, Docker Desktop con PostgreSQL 17.2. Linux/macOS no verificados. Los comandos siguientes agrupan las mismas operaciones ejecutadas en Gate 6.2.1; no se repitieron durante este ajuste documental. El repositorio está disponible públicamente en [GitHub](https://github.com/RDevAlarcon/hemoflow-network).
+
+**Dos verificaciones diferentes:** Gate 6.2.1 validó la instalación independiente desde una exportación local de Git, con bases nuevas, regeneración de artefactos y 355 pruebas aprobadas. Gate 6.5 validó después una clonación independiente desde GitHub: mismo HEAD y árbol que la copia local, 14 commits y 133 archivos en aquella versión, fsck satisfactorio y ausencia de secretos conocidos o archivos prohibidos. Ambas copias estaban limpias y la clonación temporal se eliminó. No se repitieron instalación, entrenamiento o pruebas funcionales durante esa clonación; las cifras históricas no se presentan como un conteo actualizado del repositorio.
 
 ## 2. Instalar en un entorno local independiente
 
-En una terminal nueva y un directorio exclusivo, después de obtener el repositorio:
+En una terminal PowerShell nueva y un directorio exclusivo:
 
 ```powershell
+git clone https://github.com/RDevAlarcon/hemoflow-network.git
 Set-Location hemoflow-network
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements-dev.txt
