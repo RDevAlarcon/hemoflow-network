@@ -181,3 +181,15 @@ Integraciones y modelos con datos reales autorizados son posibilidades futuras, 
 | Participación de IA | [AI_LOG](docs/AI_LOG.md) |
 
 Los informes por Gate y README anteriores se conservan en documentos históricos y Git. Sus cifras describen cada etapa; la referencia técnica vigente es Gate 6.2.1.
+
+## Autoría y propiedad intelectual
+
+Copyright © 2026 Ricardo Alexis Alarcón Castro.
+
+Todos los derechos reservados.
+
+HemoFlow Network fue desarrollado bajo la dirección técnica de Ricardo Alexis Alarcón Castro, con asistencia de herramientas de inteligencia artificial, para UC CHRISTUS AI Build Day 2026.
+
+El código fuente se proporciona para fines de evaluación del desafío. No se concede una licencia general de código abierto ni de explotación comercial.
+
+Los materiales de terceros y las dependencias conservan sus respectivas licencias y condiciones. Este aviso está sujeto a las bases aplicables del desafío y a la legislación vigente.
