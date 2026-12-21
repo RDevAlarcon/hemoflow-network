@@ -29,16 +29,18 @@ def demo_settings():
     private=dotenv_values('.env')
     demo=dotenv_values('.env.demo')
     settings=Settings(database_url=demo['DATABASE_URL'],demo_mode=True,
-                      demo_csrf_secret=demo['DEMO_CSRF_SECRET'])
+                      demo_csrf_secret=demo['DEMO_CSRF_SECRET'],
+                      demo_database_allowed_port=int(demo.get('DEMO_DATABASE_ALLOWED_PORT','55430')),
+                      demo_api_port=int(demo.get('DEMO_API_PORT','8032')))
     assert settings.demo_mode
-    admin=dict(host='127.0.0.1',port=55430,user='postgres',password=private['POSTGRES_PASSWORD'],dbname='hemoflow_demo')
+    admin=dict(host='127.0.0.1',port=settings.demo_database_allowed_port,user='postgres',password=private['POSTGRES_PASSWORD'],dbname='hemoflow_demo')
     schema='hemoflow_demo_validation_'+uuid4().hex
     settings=settings.model_copy(update={'demo_validation_schema':schema})
     with psycopg.connect(**admin,autocommit=True) as db:
         assert db.execute('SELECT current_database()').fetchone()[0]=='hemoflow_demo'
         db.execute(sql.SQL('CREATE SCHEMA {}').format(sql.Identifier(schema)))
     migration=URL.create('postgresql+psycopg',username='postgres',password=private['POSTGRES_PASSWORD'],
-        host='127.0.0.1',port=55430,database='hemoflow_demo',query={'options':'-csearch_path='+schema})
+        host='127.0.0.1',port=settings.demo_database_allowed_port,database='hemoflow_demo',query={'options':'-csearch_path='+schema})
     env=controlled_environment({'MIGRATION_DATABASE_URL':migration.render_as_string(hide_password=False),
                                 'DATABASE_URL':demo['DATABASE_URL']})
     engine=demo_engine(settings.database_url)
@@ -81,7 +83,7 @@ def client(demo_settings):
     @app.get('/')
     def cookie_page():
         return {'isolated_test':True}
-    with TestClient(app,base_url='http://127.0.0.1:8032') as c:
+    with TestClient(app,base_url=f'http://127.0.0.1:{demo_settings.demo_api_port}') as c:
         c.get('/')
         yield c
 
@@ -89,7 +91,7 @@ def client(demo_settings):
 def post(client,action,values=None,**changes):
     return client.post('/demo/actions/'+action,data={
         'csrf_token':client.cookies[COOKIE],'confirm':'SI',**(values or {}),**changes},
-        headers={'Origin':'http://127.0.0.1:8032','Accept':'application/json'})
+        headers={'Origin':str(client.base_url).rstrip('/'),'Accept':'application/json'})
 
 
 def clinical(identifier='DEMO-INITIAL',group='O-',quantity=30):
@@ -219,7 +221,7 @@ def test_varied_seed_dates_and_clinical_fefo(client,demo_settings):
 def test_contextual_html_confirmations_use_real_results(client):
     def html(action,values):
         return client.post('/demo/actions/'+action,data={'csrf_token':client.cookies[COOKIE],
-            'confirm':'SI',**values},headers={'Origin':'http://127.0.0.1:8032','Accept':'text/html'})
+            'confirm':'SI',**values},headers={'Origin':str(client.base_url).rstrip('/'),'Accept':'text/html'})
     rejected=html('reserve',clinical('HTML-REJECT'))
     assert rejected.status_code==409
     assert 'Solicitud rechazada por stock insuficiente' in rejected.text

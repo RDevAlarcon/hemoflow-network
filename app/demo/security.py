@@ -32,7 +32,7 @@ def check_demo_configuration(settings):
     except (ArgumentError,ValueError,TypeError):
         raise HTTPException(403,'URL demostrativa no válida; valor omitido') from None
     if (url.drivername!='postgresql+psycopg' or url.query
-            or url.host not in ('127.0.0.1','localhost','::1') or url.port != 55430
+            or url.host not in ('127.0.0.1','localhost','::1') or url.port != settings.demo_database_allowed_port
             or url.database != 'hemoflow_demo' or url.username != 'hemoflow_demo_app'
             or not url.password or not settings.demo_csrf_secret
             or len(settings.demo_csrf_secret) < 32):
@@ -92,9 +92,12 @@ def csrf_token(request, settings):
     return nonce + '.' + signature
 
 
-def verify_origin(request):
+def verify_origin(request,settings=None):
+    if settings is None:
+        from app.config import get_settings
+        settings=get_settings()
     host = request.headers.get('host','')
-    if host not in ('127.0.0.1:8032','localhost:8032'):
+    if host not in (f'127.0.0.1:{settings.demo_api_port}',f'localhost:{settings.demo_api_port}'):
         raise HTTPException(403, 'Host demostrativo no autorizado')
     if request.headers.get('origin') != 'http://' + host:
         raise HTTPException(403, 'Origen no autorizado')

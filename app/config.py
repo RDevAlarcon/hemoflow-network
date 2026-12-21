@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     reference_date: date = date(2026, 12, 16)
     timezone: str = "America/Santiago"
     demo_mode: bool = False
+    demo_database_allowed_port: int = Field(default=55430,ge=1,le=65535)
+    demo_api_port: int = Field(default=8032,ge=1,le=65535)
     demo_csrf_secret: str | None = Field(default=None,repr=False)
     demo_public_url: str | None = None
     demo_validation_schema: str | None = Field(default=None,repr=False,exclude=True)

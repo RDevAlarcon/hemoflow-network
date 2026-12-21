@@ -146,4 +146,12 @@ El inicializador Docker solo actúa sobre volúmenes nuevos; para las migracione
 Extensión propia: consultar [Gate 5A](docs/GATE5A.md) para contratos, matriz A–H, demostración 30/12/18 y tabla semanal. Migraciones: `./.venv/Scripts/python.exe -m alembic upgrade head`. Consultas analíticas admiten `institution_code`; sin filtro entregan una vista agregada. Recepción repetida devuelve HTTP 409 sin cambios adicionales. Prototipo ficticio sin validación clínica; transferencias transaccionales independientes.
 # Cierre de presentación Gate 5C
 
+## Instalación y prerrequisitos reproducibles
+
+En un entorno virtual Python 3.13 independiente: `python -m pip install --only-binary=:all: -r requirements-dev.txt -r requirements-ml.txt` y **`python -m pip install -e .`**. El segundo comando instala el propio paquete y permite cargar el plugin de seguridad desde otros directorios; requirements por sí solo no lo instala.
+
+Para puertos alternativos, configurar TEST_DATABASE_ALLOWED_PORT y las URLs privadas del PostgreSQL local independiente. `scripts/demo_environment.py setup` deriva el puerto PostgreSQL de DATABASE_URL y registra DEMO_DATABASE_ALLOWED_PORT en la configuración demo privada. DEMO_API_PORT controla el puerto HTTP autorizado, predeterminado 8032; para la validación se utilizó 8033. Se mantienen base/rol exactos, host local, origen, CSRF y comprobación PostgreSQL.
+
+La suite completa requiere el paquete oficial autorizado extraído localmente, las bases migradas y separadas, la demo preparada y artefactos/evidencias regenerados explícitamente. En una instalación temporal configurada, ejecutar `python scripts/prepare_reproducibility.py --train` para generar dataset, entrenamiento y evidencia desde la prueba real 30/12/18. No se copian artefactos del entorno principal ni se entrena al arrancar. El modo `--independent` de captura está destinado a la base temporal de pruebas configurada; no usar el runner histórico de rotación en instalaciones limpias. Consulte docs/GATE6_2_REPRODUCIBILITY.md para resultados y límites.
+
 Dashboard oficial: http://127.0.0.1:8030/dashboard (solo lectura). Entorno interactivo aislado: http://127.0.0.1:8032/dashboard. Confirmaciones específicas de cada operación, navegación contextual, cantidades reales y auditoría legible. Los cambios de presentación conservan contratos y reglas clínicas. Evidencias y límites actuales en [GATE5C](docs/GATE5C.md), [Dashboard](docs/DASHBOARD.md) y [demo](docs/INTERACTIVE_DEMO.md). No está autorizado iniciar Gate 6 ni publicar.

@@ -137,6 +137,8 @@ def network_data(db, code, group, quantity, transfer_id, number, request_id=''):
 def donors_data(db, code, group, demo=False):
     owners, selected = scope(db, code)
     eligible = {g: eligible_donors(db, g, REFERENCE) for g in GROUPS}
+    root=ROOT/('data/demo' if demo else 'data/official')
+    history_available=(root/'02_banco_sangre/solicitudes.jsonl').is_file()
     return {'institutions': owners, 'selected': selected,
             'registered': db.execute(text('SELECT count(*) FROM donors')).scalar(),
             'eligible_total': sum(map(len, eligible.values())),
@@ -144,8 +146,8 @@ def donors_data(db, code, group, demo=False):
             'donors': eligible[group or 'O-'],
             'selected_deficit': next((r['deficit'] for r in stock_alerts(db,REFERENCE,selected)
                                       if r['blood_group']==(group or 'O-')),0),
-            'recommendations': weekly_recommendations(db, REFERENCE,
-                ROOT/('data/demo' if demo else 'data/official'), selected)}
+            'recommendations': weekly_recommendations(db, REFERENCE,root,selected)
+                if history_available else [],'history_available':history_available}
 
 
 def safe_reason(reason):

@@ -62,7 +62,7 @@ class TransferStep(Command):
 async def command_values(request,settings):
     if not settings.demo_mode:
         raise HTTPException(403,'Modo demostrativo no habilitado')
-    verify_origin(request)
+    verify_origin(request,settings)
     if request.headers.get('content-type','').split(';')[0]!='application/x-www-form-urlencoded':
         raise HTTPException(415,'Se requiere formulario local')
     body=await request.body()
